@@ -92,6 +92,11 @@ python3 -m unittest discover -s ./tests -p '*.py'
 - `pip install -r requirements.txt` needed `--ignore-installed blinker` in
   the cloud container (blinker was installed by Debian).
 
+### Session end
+
+The user asked to stop for the day. No scheduled check-ins are set. Work
+stopped there with everything committed and pushed.
+
 ### Next steps (for a future session)
 
 1. Optional: open a PR (only if the user asks). The branch has 4 commits:
