@@ -4,6 +4,11 @@ A running log so that the next chat/session knows what happened before.
 **Every session: read this first, and update it before you finish.**
 Newest session on top.
 
+> **Never save anything personal here.** This repository is public (a fork
+> of Casvt/MIND), so this file is public too. Only work notes about this
+> project: no names, emails, location or timezone, job, hobbies, feelings,
+> money, or plans outside this project.
+
 ---
 
 ## Session 2 — 2026-12-10 — continue from before

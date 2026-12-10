@@ -5,8 +5,12 @@
 The user wants a running memory across chats. **Before doing anything, read
 [`SESSION_MEMORY.md`](SESSION_MEMORY.md)**, and **update it before you
 finish**: add a new section at the top for your session with what was
-asked, what you did, the current status and the next steps. Keep personal
-details (names, emails) out of it.
+asked, what you did, the current status and the next steps.
+
+**Never save anything personal** in it (the user's rule). This repository is
+public, so the file is public too. Only work notes about this project: no
+names, emails, location or timezone, job, hobbies, feelings, money, or
+plans outside this project.
 
 ## Project quick facts
 
