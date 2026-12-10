@@ -60,3 +60,4 @@ icons/, fonts/
 - SMOKE TEST PASSED 06:53 MYT: all 15 routes render with zero console errors (Pixel 7 emulation); typed reps + ticked set survive reload.
 
 - 2026-11-28 (chat 1, resumed 03:30 MYT by scheduled task): polish + tests + README. BUILD COMPLETE. MIND's GitHub Pages is used by its docs, so deploy via Netlify (base/publish dir `kuat`) or a new `kuat` repo. Bump sw.js VERSION on every change after deploying.
+- 2026-12-10: user asked to continue. Build already complete and pushed (718d1c8). Waiting on user: deploy (Netlify, base/publish dir kuat) + phone test checklist in README; fix anything they report.
