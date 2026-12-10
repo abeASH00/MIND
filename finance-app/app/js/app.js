@@ -6,6 +6,8 @@ import * as st from './store.js';
 
 export const app = {
   demo: typeof window !== 'undefined' && !!window.BELANJA_DEMO,
+  // The test version: the real app as a link, data kept in that browser, no server or cloud.
+  trial: typeof window !== 'undefined' && !!window.BELANJA_TRIAL,
   today: todayISO(),
   depth: 0, // how many screens deep we are, so Back knows where to go
   refresh: () => {},

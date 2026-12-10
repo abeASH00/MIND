@@ -30,12 +30,14 @@ const lower = (s) => clean(s).toLowerCase();
 
 let sqlReady = null;
 // Loads sql.js (MIT licence, in app/vendor/sqljs), the small library that reads database files.
-function loadSqlJs(dir = 'vendor/sqljs/') {
+function loadSqlJs(dir = window.BELANJA_SQL_DIR || 'vendor/sqljs/') {
+  // The test version uses the plain-JavaScript build (from the jsDelivr CDN), for pages that can't run WebAssembly.
+  const asm = !!window.BELANJA_SQL_ASM;
   if (!sqlReady) {
     sqlReady = new Promise((resolve, reject) => {
       if (window.initSqlJs) return resolve(window.initSqlJs);
       const s = document.createElement('script');
-      s.src = dir + 'sql-wasm.js';
+      s.src = dir + (asm ? 'sql-asm.js' : 'sql-wasm.js');
       s.onload = () => resolve(window.initSqlJs);
       s.onerror = () => { sqlReady = null; reject(new Error("Couldn't load the backup reader. Check your internet connection and try again.")); };
       document.head.appendChild(s);

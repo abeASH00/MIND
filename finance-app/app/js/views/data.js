@@ -155,7 +155,7 @@ function mount(el) {
       const backup = readBackup(await f.text());
       const when = backup.exportedAt ? new Date(backup.exportedAt).toLocaleString('en-MY') : 'an unknown date';
       if (!(await confirmBox(`Replace everything with the backup from ${when}? It has ${backup.transactions.filter((t) => !t.deleted).length} transactions.`, { ok: 'Restore', danger: true }))) return;
-      if (!app.demo) await saveFile(`belanja-before-restore-${todayISO()}.json`, makeBackup(st.S, st.S.settings), 'application/json');
+      if (!app.demo && !app.trial) await saveFile(`belanja-before-restore-${todayISO()}.json`, makeBackup(st.S, st.S.settings), 'application/json');
       await st.restoreBackup(backup);
       toast('Backup restored');
       go('#home');
@@ -166,7 +166,7 @@ function mount(el) {
 }
 
 async function exportFile(kind) {
-  if (app.demo) { toast('Saving files is switched off in the demo.'); return; }
+  if (app.demo || app.trial) { toast(app.trial ? 'Saving files works in your own installed copy, not this test version.' : 'Saving files is switched off in the demo.'); return; }
   const day = todayISO();
   const data = { accounts: st.S.accounts.filter((a) => !a.deleted), categories: st.S.categories.filter((c) => !c.deleted), transactions: st.txs(), budgets: st.S.budgets.filter((b) => !b.deleted), recurring: st.S.recurring.filter((r) => !r.deleted), memory: st.S.memory };
   let how;

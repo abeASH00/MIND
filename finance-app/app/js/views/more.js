@@ -17,7 +17,7 @@ const ITEMS = [
 
 export default {
   render() {
-    return `<header class="top"><div class="top-t"><h1>More</h1>${app.demo ? '<div class="sub">Demo with example data</div>' : ''}</div></header>
+    return `<header class="top"><div class="top-t"><h1>More</h1>${app.demo ? '<div class="sub">Demo with example data</div>' : app.trial ? '<div class="sub">Test version</div>' : ''}</div></header>
       <nav class="menu" aria-label="More">${ITEMS.map(([href, ic, name, sub]) => `<a href="${href}">${icon(ic, 22)}<b>${name}</b><span>${sub}</span></a>`).join('')}</nav>`;
   },
 };

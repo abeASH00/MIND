@@ -50,7 +50,7 @@ function render() {
   let html = `<header class="top"><div class="top-t"><h1>Inbox</h1><div class="sub">Payments read from your bank and e-wallet messages</div></div>
     <div class="top-r"><button type="button" class="iconbtn" data-act="check" aria-label="Check for new messages">${icon('refresh', 20)}</button></div></header>
     <div class="tools"><button type="button" class="btn" data-act="paste">${icon('edit', 18)}Paste a message</button><a class="btn" href="#receipt">${icon('receipt', 18)}Scan a receipt</a><a class="btn" href="#add">${icon('plus', 18)}Type it in</a></div>`;
-  if (!app.demo && !s.appKey) {
+  if (!app.demo && !app.trial && !s.appKey) {
     html += `<div class="card" style="margin-bottom:12px"><b>Catch payments automatically</b><p class="muted small" style="margin:6px 0 10px">Connect Belanja to your phone's notifications and payments land here by themselves. It takes about 15 minutes, once.</p><a class="btn primary" href="#prefs">Set it up</a></div>`;
   }
   html += items.length ? items.map(card).join('') : `<div class="card"><div class="empty" style="padding:12px">All caught up. New payments will show up here.</div></div>`;
@@ -160,7 +160,7 @@ export default {
       });
     },
     check: async () => {
-      if (app.demo) { toast('In the demo, try Paste a message instead.'); return; }
+      if (app.demo || app.trial) { toast('Here, try Paste a message instead. Automatic capture works in your own installed copy.'); return; }
       if (!st.S.settings.appKey) { go('#prefs'); return; }
       const n = await capture.fetchRemote();
       toast(n ? `${n} new message${n === 1 ? '' : 's'}` : 'Nothing new');

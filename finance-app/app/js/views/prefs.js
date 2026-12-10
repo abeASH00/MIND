@@ -36,7 +36,7 @@ function render() {
       ${s.pinHash ? `<div class="field"><span class="k">Ask again</span><select id="p-la" aria-label="Ask for the PIN again after">${[[0, 'Every time'], [60, 'After 1 minute away'], [300, 'After 5 minutes away'], [900, 'After 15 minutes away']].map(([v, l]) => `<option value="${v}" ${(s.lockAfter ?? 60) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
     </div>
     <h2 class="sec">Automatic capture</h2>`;
-  if (app.demo) html += `<div class="card"><p class="muted small" style="margin:0">Not in the demo. In your own copy, payments from your bank and e-wallet notifications arrive in the Inbox by themselves, and receipt photos are read by AI.</p></div>`;
+  if (app.demo || app.trial) html += `<div class="card"><p class="muted small" style="margin:0">Not in ${app.trial ? 'this test version' : 'the demo'}. In your own copy, payments from your bank and e-wallet notifications arrive in the Inbox by themselves, and receipt photos are read by AI.</p></div>`;
   else {
     html += `<div class="fields">
       <label class="field" for="p-server"><span class="k">Server</span><input id="p-server" value="${esc(s.server || '')}" placeholder="Leave empty if Belanja runs on it" autocomplete="off" inputmode="url"></label>
@@ -48,7 +48,7 @@ function render() {
     ${healthMsg ? `<p class="small" role="status">${esc(healthMsg)}</p>` : ''}`;
   }
   html += `<h2 class="sec">Cloud backup</h2>`;
-  if (app.demo) html += `<div class="card"><p class="muted small" style="margin:0">Not in the demo. In your own copy you can sign in with Google to back up to your own Firebase and use Belanja on more than one phone.</p></div>`;
+  if (app.demo || app.trial) html += `<div class="card"><p class="muted small" style="margin:0">Not in ${app.trial ? 'this test version' : 'the demo'}. In your own copy you can sign in with Google to back up to your own Firebase and use Belanja on more than one phone.</p></div>`;
   else if (!s.cloud) {
     html += `<div class="card"><p class="muted small" style="margin:0 0 8px">Back up to your own Firebase project and sync between phones. Paste the <b>firebaseConfig</b> block from the Firebase console (Project settings › Your apps).</p>
       <textarea class="input" id="p-fb" placeholder="const firebaseConfig = { apiKey: ..., authDomain: ..., projectId: ... }"></textarea>
@@ -60,7 +60,7 @@ function render() {
       <button type="button" class="link" data-act="fbRemove" style="margin-top:10px">Remove cloud settings from this phone</button></div>`;
   }
   const n = st.txs().length;
-  html += `<h2 class="sec">About</h2><div class="card small"><div>Belanja ${VERSION}${app.demo ? ' (demo)' : ''}</div><div class="muted">${n} transaction${n === 1 ? '' : 's'}, ${st.accounts(true).length} accounts, ${st.categories().length} categories.</div>
+  html += `<h2 class="sec">About</h2><div class="card small"><div>Belanja ${VERSION}${app.demo ? ' (demo)' : app.trial ? ' (test version)' : ''}</div><div class="muted">${n} transaction${n === 1 ? '' : 's'}, ${st.accounts(true).length} accounts, ${st.categories().length} categories.</div>
     <div class="muted">${app.persistent ? 'Saved on this phone.' : 'This browser is blocking storage, so nothing is kept after you close it.'}</div>
     <div style="margin-top:8px"><a href="#data">Import, export and backups</a></div></div>`;
   return html;

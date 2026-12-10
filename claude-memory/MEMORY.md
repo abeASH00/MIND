@@ -84,6 +84,10 @@ Updated: 2026-12-10 MYT
   budgets and repeating bills come across; re-import adds nothing. Real data is NEVER committed (tests use a
   made-up backup). Also: refunds (negative expenses) supported with a Refund switch/tag.
   Bluecoins backup format notes are at the top of app/js/bluecoins.js.
+- TEST DRIVE (real app as a link, starts empty, opens a Bluecoins backup, data stays in that browser):
+  https://claude.ai/artifact/4ACjGssu5pPDQ4PyaBd3nf  (build: `node tools/build-demo.mjs trial` -> dist/trial.html;
+  loads sql.js 1.16.0 asm build from jsDelivr; app.trial flag hides server/cloud/export). Demo with example data:
+  https://claude.ai/artifact/16JTfHjTjvdRvQnCYcTcV7 (`node tools/build-demo.mjs`).
 - STILL WAITING ON THE USER: deploy via SETUP.md (step 4 now = pick the .fydb backup); then send real
   notification texts that were read wrong; optional own repo.
 

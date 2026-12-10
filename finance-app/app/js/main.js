@@ -204,7 +204,7 @@ async function shares() {
 /* ---------------- Start ---------------- */
 
 async function boot() {
-  const persistent = await st.load(app.demo ? 'belanja-demo' : 'belanja');
+  const persistent = await st.load(app.demo ? 'belanja-demo' : app.trial ? 'belanja-trial' : 'belanja');
   app.persistent = persistent;
   applyTheme();
   if (app.demo && !st.S.settings.onboarded) await st.loadSample(app.today);
@@ -221,7 +221,7 @@ async function boot() {
   render();
   if (st.S.settings.pinHash) showLock();
   if (!app.persistent) toast('This browser is blocking storage, so nothing you add will be kept after you close it.');
-  if (app.demo) return;
+  if (app.demo || app.trial) return;
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Offline support is off:', e));
   }

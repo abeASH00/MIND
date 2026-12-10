@@ -55,6 +55,7 @@ function render() {
 
   let html = '';
   if (app.demo && !s.hideDemoNote) html += `<div class="banner"><span>A demo with example data. What you add stays in this browser only.</span><button type="button" data-act="hideNote">Got it</button></div>`;
+  if (app.trial && !s.hideDemoNote) html += `<div class="banner"><span>Test version: everything stays in this browser only. For daily use, install your own copy.</span><button type="button" data-act="hideNote">Got it</button></div>`;
   html += `<header class="top"><div class="top-t"><h1>Belanja</h1><div class="sub">${esc(longDate(app.today))}</div></div>
     <div class="top-r"><a class="iconbtn" href="#history" data-act="search" aria-label="Search">${icon('search', 20)}</a></div></header>`;
 
