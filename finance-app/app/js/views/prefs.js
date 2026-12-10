@@ -9,7 +9,7 @@ import { app, setPin } from '../app.js';
 import * as capture from '../capture.js';
 import * as cloud from '../cloud.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 let healthMsg = '';
 
 function sw(id, on, label, sub = '') {

@@ -2,7 +2,7 @@
 // splits across categories, labels, notes, photos, other currencies and repeats.
 
 import * as st from '../store.js';
-import { esc, money, nowHM, uid, curSymbol } from '../util.js';
+import { esc, money, nowHM, uid, curSymbol, addDays } from '../util.js';
 import { icon } from '../icons.js';
 import { keypad, pickCategory, pickAccount, pickFrom, openSheet, closeSheet, confirmBox, toast, badge, shrinkImage } from '../ui.js';
 import { app, back, baseCur, go } from '../app.js';
@@ -189,12 +189,42 @@ function viewPhoto(img) {
   document.body.appendChild(wrap);
 }
 
+// The things you enter most often (twice or more in the last 90 days), newest version of each.
+function usual(type) {
+  const since = addDays(app.today, -90);
+  const m = new Map();
+  for (const t of st.txs()) {
+    if (t.type !== type || !t.title || t.date < since || (t.splits && t.splits.length)) continue;
+    const k = t.title.toLowerCase();
+    const r = m.get(k) || { count: 0, last: null };
+    r.count += 1;
+    if (!r.last || t.date + (t.time || '') > r.last.date + (r.last.time || '')) r.last = t;
+    m.set(k, r);
+  }
+  return [...m.values()].filter((r) => r.count >= 2).sort((a, b) => b.count - a.count).slice(0, 6).map((r) => r.last);
+}
+
 function openAmount() {
-  keypad({ title: `Amount of this ${TYPE_WORD[d.type]}`, value: d.amount, onDone: (v) => {
-    d.amount = v;
-    if (d.splits && d.splits.length === 1) d.splits[0].amount = v;
-    app.refresh();
-  } });
+  const quick = !orig && !d.amount && !d.title && !d.splits ? usual(d.type) : [];
+  keypad({
+    title: `Amount of this ${TYPE_WORD[d.type]}`,
+    value: d.amount,
+    quick: quick.map((t) => ({ label: `${t.title} · ${money(t.amount)}` })),
+    onQuick: (i) => {
+      const t = quick[i];
+      d.title = t.title;
+      d.amount = t.amount;
+      if (!touched.category && d.type !== 't') d.categoryId = t.categoryId;
+      if (!touched.account) d.accountId = t.accountId;
+      if (d.type === 't') d.toAccountId = t.toAccountId || d.toAccountId;
+      app.refresh();
+    },
+    onDone: (v) => {
+      d.amount = v;
+      if (d.splits && d.splits.length === 1) d.splits[0].amount = v;
+      app.refresh();
+    },
+  });
 }
 
 async function chooseLabels() {

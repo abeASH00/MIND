@@ -187,7 +187,8 @@ export function evalAmount(expr) {
   return Math.round(v * 100 + 1e-7);
 }
 
-export function keypad({ title = 'Amount', value = 0, onDone }) {
+// quick: optional one-tap choices shown above the keys ([{ label }]); onQuick(index) runs when one is tapped.
+export function keypad({ title = 'Amount', value = 0, onDone, quick = [], onQuick }) {
   let expr = value ? (value / 100).toFixed(2).replace(/\.00$/, '') : '';
   const keys = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '.', '0', '⌫', '+'];
   const show = (el) => {
@@ -197,12 +198,17 @@ export function keypad({ title = 'Amount', value = 0, onDone }) {
   };
   openSheet({
     title,
-    body: `<div class="kp-display"><div class="kp-expr num"> </div><div class="kp-val num">RM0.00</div></div>
+    body: `${quick.length ? `<div><div class="label" style="margin-bottom:6px">Your usual ones</div><div class="chip-opts kp-quick">${quick.map((q, i) => `<button type="button" class="chip-opt" data-pick="q:${i}">${esc(q.label)}</button>`).join('')}</div></div>` : ''}
+      <div class="kp-display"><div class="kp-expr num"> </div><div class="kp-val num">RM0.00</div></div>
       <div class="kp">${keys.map((k) => `<button type="button" class="kp-k ${'÷×−+'.includes(k) ? 'op' : ''}" data-pick="${k}" aria-label="${k === '⌫' ? 'Delete' : k === '−' ? 'Minus' : k}">${k}</button>`).join('')}
       <button type="button" class="kp-k" data-pick="C" aria-label="Clear">C</button><button type="button" class="kp-k done" data-pick="OK">Done</button></div>`,
     onMount: show,
     onPick: (k, _b) => {
       const el = document.querySelector('#sheet-root .sheet');
+      if (k.startsWith('q:')) {
+        if (onQuick) onQuick(Number(k.slice(2)));
+        return false;
+      }
       if (k === 'OK') {
         const v = evalAmount(expr.replace(/−/g, '-'));
         if (isNaN(v)) { toast('That sum doesn’t work. Fix it or press C.'); return true; }
