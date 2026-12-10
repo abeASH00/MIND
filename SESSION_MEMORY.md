@@ -56,6 +56,18 @@ use MIND, and do they want help setting it up or offering the fixes to
 the original project? Wait for that answer before doing more work.
 **Explain things simply, with few technical words.**
 
+**Follow-up 2:** the user said offering the fixes to the original MIND
+project is "maybe okay" if it helps someone (not started: the original
+has changed since this copy, so check its latest version first; this
+session's GitHub access only covers this repo, so the user would submit
+it). Then they asked for something I can run "autonomously" that pays
+them weekly, to cover the cost of using Claude. I said honestly that I
+can't earn money on my own or guarantee income, and recommended: a small
+shop of digital products (templates) that I design and they list, with a
+per-job service (websites/CVs made with my help) as the faster, more
+reliable but hands-on option. **Waiting for:** what topics they know and
+how many hours a week they can spend, before building anything.
+
 **Next steps (ideas):**
 1. Open a PR (only if the user asks).
 2. The installation docs still stress setting `TZ`; it now only matters
