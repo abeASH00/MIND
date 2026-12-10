@@ -6,8 +6,11 @@ import { analyzeImport, buildImport, FIELD_NAMES, parseDate, exportBluecoins, ex
 import { icon } from '../icons.js';
 import { openSheet, toast, confirmBox, saveFile } from '../ui.js';
 import { app, go, baseCur } from '../app.js';
+import { looksLikeBackup, openBackup, convertBackup } from '../bluecoins.js';
 
-let an = null; // the file being imported, analysed
+let an = null; // a CSV file being imported, analysed
+let bcT = null; // a Bluecoins backup being imported, read into tables
+let reading = false;
 let fileName = '';
 let mapping = null;
 let dateFormat = 'MDY';
@@ -17,8 +20,10 @@ let busy = false;
 const FIELDS = ['date', 'amount', 'type', 'title', 'parent', 'category', 'account', 'accountType', 'toAccount', 'notes', 'labels', 'status', 'split', 'currency', 'rate', 'time'];
 
 function result() {
+  const existing = { accounts: st.S.accounts, categories: st.S.categories, transactions: st.S.transactions, recurring: st.S.recurring, budgets: st.S.budgets };
   try {
-    return buildImport(an, { accounts: st.S.accounts, categories: st.S.categories, transactions: st.S.transactions }, { mapping, dateFormat, base: baseCur() });
+    if (bcT) return convertBackup(bcT, existing, { base: baseCur() });
+    return buildImport(an, existing, { mapping, dateFormat, base: baseCur() });
   } catch (e) {
     return { error: e.message };
   }
@@ -36,13 +41,15 @@ function unusedDefaults(extraUsed = new Set()) {
 }
 
 function importCard() {
-  if (!an) {
+  if (reading) return `<div class="card"><div class="loading" role="status"><div class="spin"></div>Reading ${esc(fileName)}…</div></div>`;
+  if (!an && !bcT) {
     return `<div class="card"><b>From Bluecoins</b>
-      <ol class="small muted" style="padding-left:18px;margin:8px 0 12px;display:grid;gap:4px"><li>In Bluecoins, open Settings › Data › Export to CSV and choose all time.</li><li>Save the file to your phone (Downloads or Google Drive).</li><li>Pick it here. You'll see a summary before anything is added.</li></ol>
-      <label class="btn primary block" for="imp-file">${icon('upload', 18)}Choose the CSV file</label><input type="file" id="imp-file" accept=".csv,text/csv,text/plain,text/comma-separated-values" hidden>
-      <p class="small muted" style="margin:10px 0 0">Other apps' CSV files work too, as long as they have a date and an amount column.</p></div>`;
+      <p class="small muted" style="margin:8px 0">Easiest: pick your Bluecoins <b>backup file</b>. It holds everything: accounts, categories, every transaction, labels, budgets and repeating bills. Find it in Google Drive › <b>Bluecoins</b> (the newest file ending in <b>.fydb</b>), or make one in Bluecoins › Settings › Backup.</p>
+      <p class="small muted" style="margin:0 0 12px">A CSV export from Bluecoins (Settings › Data › Export) works too, and so do other apps' CSV files with a date and an amount column. You'll see a summary before anything is added, and Belanja never changes your Bluecoins file.</p>
+      <label class="btn primary block" for="imp-file">${icon('upload', 18)}Choose the backup or CSV file</label><input type="file" id="imp-file" hidden></div>`;
   }
   const r = result();
+  if (bcT) return backupCard(r);
   const sample = an.rows.slice(0, 3);
   let html = `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(fileName)}</b><span class="muted small">${an.rows.length} rows</span></div>
     <details style="margin-top:8px"><summary class="small" style="cursor:pointer;color:var(--accent);font-weight:600">Check which column is which</summary><div class="stack" style="margin-top:8px">${FIELDS.map((f) => `<label class="field" style="padding:6px 0;min-height:0;border:0"><span class="k">${esc(FIELD_NAMES[f])}</span><select data-map="${f}" class="input" style="padding:6px 8px"><option value="">Not in file</option>${an.headers.map((h, i) => `<option value="${i}" ${mapping[f] === i ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></label>`).join('')}</div></details>
@@ -55,20 +62,37 @@ function importCard() {
       })
       .join('')}</tbody></table></div>`;
   if (r.error) return html + `<p style="color:var(--neg)" class="small">${esc(r.error)}</p><div class="row-btns"><button type="button" class="btn" data-act="cancelImp">Choose another file</button></div></div>`;
+  return html + summary(r) + '</div>';
+}
+
+function backupCard(r) {
+  let html = `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(fileName)}</b><span class="muted small">Bluecoins backup</span></div>`;
+  if (r.error) return html + `<p style="color:var(--neg)" class="small">${esc(r.error)}</p><div class="row-btns"><button type="button" class="btn" data-act="cancelImp">Choose another file</button></div></div>`;
+  return html + summary(r) + '</div>';
+}
+
+const catName = (r, id) => ((r.newCategories || []).find((c) => c.id === id) || st.idx().cat.get(id))?.name || 'a category';
+
+// What an import will add, with the button to go ahead.
+function summary(r) {
   const total = r.txs.length;
+  let html = '';
   html += `<div class="stack small" style="margin-top:12px">
     <div><b>${total}</b> new transaction${total === 1 ? '' : 's'}${r.range ? ` from ${esc(shortDate(r.range.start, true))} to ${esc(shortDate(r.range.end, true))}` : ''}: ${r.counts.e} expense${r.counts.e === 1 ? '' : 's'}, ${r.counts.i} income, ${r.counts.t} transfer${r.counts.t === 1 ? '' : 's'}.</div>
     ${r.skipped ? `<div>${r.skipped} already in Belanja, so they'll be skipped.</div>` : ''}
     ${r.newAccounts.length ? `<div>New accounts: ${r.newAccounts.map((a) => esc(a.name)).join(', ')}.</div>` : '<div>All accounts already exist.</div>'}
-    ${r.newCategories.length ? `<div>${r.newCategories.length} new categor${r.newCategories.length === 1 ? 'y' : 'ies'}: ${r.newCategories.filter((c) => c.parentId).slice(0, 8).map((c) => esc(c.name)).join(', ')}${r.newCategories.length > 8 ? '…' : ''}.</div>` : ''}
+    ${r.newCategories.length ? `<div>${r.newCategories.length} new categor${r.newCategories.length === 1 ? 'y' : 'ies'}: ${r.newCategories.filter((c) => c.parentId).slice(0, 8).map((c) => esc(c.name)).join(', ')}${r.newCategories.filter((c) => c.parentId).length > 8 ? '…' : '.'}</div>` : ''}
     ${r.openings.length ? `<div>${r.openings.length} starting balance${r.openings.length === 1 ? '' : 's'} will be set.</div>` : ''}
+    ${r.budgets && r.budgets.length ? `<div>${r.budgets.length} monthly budget${r.budgets.length === 1 ? '' : 's'}: ${r.budgets.map((b) => `${esc(catName(r, b.categoryId))} ${money(b.amount)}`).join(', ')}.</div>` : ''}
+    ${r.recurring && r.recurring.length ? `<div>${r.recurring.length} repeating bill${r.recurring.length === 1 ? '' : 's'}: ${r.recurring.map((x) => esc(x.template.title || 'untitled')).join(', ')}.</div>` : ''}
     ${r.unpaired ? `<div style="color:var(--warm)">${r.unpaired} transfer${r.unpaired === 1 ? ' has' : 's have'} no matching other half. ${r.unpaired === 1 ? 'It' : 'They'}'ll be saved as money in or out of the account only.</div>` : ''}
     ${r.problems.length ? `<div style="color:var(--neg)">${r.problems.length} row${r.problems.length === 1 ? '' : 's'} can't be read and will be left out:<br>${r.problems.slice(0, 4).map(esc).join('<br>')}</div>` : ''}
   </div>`;
   const used = new Set(r.txs.flatMap((t) => [t.categoryId, ...(t.splits || []).map((s) => s.categoryId)]));
   const extra = unusedDefaults(used);
   if (extra.length) html += `<label class="field" style="padding:10px 0;border:0"><span class="v" style="display:grid"><span style="white-space:normal">Remove starting categories you don't use</span><span class="small muted" style="font-weight:400;white-space:normal">${extra.length} of Belanja's own categories have nothing in them after this import.</span></span><span class="switch"><input type="checkbox" id="imp-tidy" ${tidyDefaults ? 'checked' : ''}><span></span></span></label>`;
-  html += `<div class="row-btns"><button type="button" class="btn" data-act="cancelImp">Cancel</button><button type="button" class="btn primary" data-act="doImp" ${total || r.openings.length ? '' : 'disabled'}>${busy ? 'Importing…' : `Import ${total}`}</button></div></div>`;
+  const any = total || r.openings.length || (r.budgets || []).length || (r.recurring || []).length;
+  html += `<div class="row-btns"><button type="button" class="btn" data-act="cancelImp">Cancel</button><button type="button" class="btn primary" data-act="doImp" ${any ? '' : 'disabled'}>${busy ? 'Importing…' : total ? `Import ${total}` : 'Import'}</button></div>`;
   return html;
 }
 
@@ -95,14 +119,26 @@ function mount(el) {
   el.querySelector('#imp-file')?.addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
+    fileName = f.name;
+    an = null;
+    bcT = null;
     try {
-      an = analyzeImport(await f.text());
-      fileName = f.name;
-      mapping = { ...an.mapping };
-      dateFormat = an.dateFormat;
-      app.refresh();
+      const buf = await f.arrayBuffer();
+      if (looksLikeBackup(new Uint8Array(buf))) {
+        if (app.demo) { toast('Opening a Bluecoins backup works in your own copy of Belanja, not the demo.'); return; }
+        reading = true;
+        app.refresh();
+        bcT = await openBackup(buf);
+      } else {
+        an = analyzeImport(new TextDecoder().decode(buf));
+        mapping = { ...an.mapping };
+        dateFormat = an.dateFormat;
+      }
     } catch (err) {
       toast(err.message);
+    } finally {
+      reading = false;
+      app.refresh();
     }
   });
   el.querySelectorAll('select[data-map]').forEach((s) => s.addEventListener('change', () => {
@@ -149,7 +185,7 @@ export default {
   parent: '#more',
   actions: {
     fmt: (b) => { dateFormat = b.dataset.v; app.refresh(); },
-    cancelImp: () => { an = null; app.refresh(); },
+    cancelImp: () => { an = null; bcT = null; app.refresh(); },
     doImp: async () => {
       if (busy) return;
       const r = result();
@@ -163,8 +199,10 @@ export default {
           if (extra.length) await st.remove('categories', extra.map((c) => c.id), { quiet: true });
         }
         await st.setSettings({ onboarded: true, lastImport: { batch: r.batch, name: fileName, count: r.txs.length, date: todayISO() } });
+        await st.runRecurring(app.today);
         toast(`Imported ${r.txs.length} transactions`);
         an = null;
+        bcT = null;
         go('#home');
       } finally {
         busy = false;

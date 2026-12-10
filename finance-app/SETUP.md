@@ -50,12 +50,16 @@ The app works without `ANTHROPIC_API_KEY`. Notifications are still read by the b
 2. Tap the **⋮** menu, then **Add to Home screen** (or **Install app**).
 3. Open Belanja from the new icon.
 
-## 4. Bring in your Bluecoins history (5 minutes)
+## 4. Bring in your Bluecoins history (2 minutes)
 
-1. In **Bluecoins**: **Settings › Data › Export**, choose **CSV**, **all time**. Save the file to Downloads or Google Drive.
-2. In **Belanja**, the first screen asks how to start. Tap **Bring in my Bluecoins history**, then choose the file.
-3. Check the summary (number of transactions, dates, any new accounts or categories), then tap **Import**.
-4. Check balances: open **More › Accounts**, and compare each account with Bluecoins. If one is off (usually because of a starting balance), open it and tap **Set balance**.
+The easiest way is your **Bluecoins backup file**. It holds everything: accounts with their balances, categories, every transaction, labels, your monthly budgets and your repeating bills.
+
+1. Find the backup. It's in Google Drive in the **Bluecoins** folder, named something like `bluecoins.fydb` or `Bluecoins_2026-11-20_11_05_12.fydb`; pick the newest. You can make a fresh one in Bluecoins under **Settings › Backup**.
+2. In **Belanja**, the first screen asks how to start. Tap **Bring in my Bluecoins history**, then choose that file.
+3. Check the summary (transactions, accounts, budgets, repeating bills), then tap **Import**.
+
+Belanja only reads the backup and never changes it. Importing a newer backup later only adds what's new, so you can keep using Bluecoins for a while during the switch.
+A Bluecoins CSV export (**Settings › Data › Export**) also works if you prefer.
 
 Made a mistake? **More › Import & export › Undo that import** takes it all back out.
 

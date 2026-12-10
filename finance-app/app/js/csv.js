@@ -291,9 +291,10 @@ export function buildImport(an, existing, opts = {}) {
   });
 
   // 2. Opening balances.
+  const openKeys = new Set(existing.accounts.flatMap((a) => a.importOpenKeys || []));
   for (const r of recs.filter((x) => x.type === 'n')) {
     const key = keyOf(r);
-    if (existingKeys.has(key)) { skipped++; continue; }
+    if (existingKeys.has(key) || openKeys.has(key)) { skipped++; continue; }
     openings.push({ accountId: account(r.account, r.accountType).id, amount: r.amount, key });
   }
 

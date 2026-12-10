@@ -181,15 +181,24 @@ export async function applyImport(res) {
   await save('accounts', res.newAccounts, { quiet: true });
   await save('categories', res.newCategories, { quiet: true });
   const changed = new Map();
+  const acc = (id) => changed.get(id) || (idx().acc.get(id) ? { ...idx().acc.get(id) } : null);
   for (const o of res.openings) {
-    const a = changed.get(o.accountId) || { ...idx().acc.get(o.accountId) };
-    if (!a.id) continue;
+    const a = acc(o.accountId);
+    if (!a) continue;
     a.opening = (a.opening || 0) + o.amount;
     a.importOpenings = { ...(a.importOpenings || {}), [res.batch]: ((a.importOpenings || {})[res.batch] || 0) + o.amount };
+    if (o.key) a.importOpenKeys = [...(a.importOpenKeys || []), o.key];
     changed.set(a.id, a);
+  }
+  // Details a Bluecoins backup knows that your existing accounts don't yet (credit limit, due day).
+  for (const p of res.accountPatches || []) {
+    const a = acc(p.id);
+    if (a) changed.set(a.id, { ...a, ...p });
   }
   await save('accounts', [...changed.values()], { quiet: true });
   for (let i = 0; i < res.txs.length; i += 500) await save('transactions', res.txs.slice(i, i + 500), { quiet: true });
+  await save('budgets', res.budgets || [], { quiet: true });
+  await save('recurring', res.recurring || [], { quiet: true });
   emit('import');
 }
 
@@ -201,9 +210,12 @@ export async function undoImport(batch) {
     const n = { ...a, importOpenings: { ...a.importOpenings } };
     n.opening -= n.importOpenings[batch];
     delete n.importOpenings[batch];
+    n.importOpenKeys = (n.importOpenKeys || []).filter((k) => !String(k).startsWith('bco:') && !String(k).startsWith('b:'));
     return n;
   });
   await save('accounts', accs, { quiet: true });
+  await remove('budgets', S.budgets.filter((b) => b.importBatch === batch && !b.deleted).map((b) => b.id), { quiet: true });
+  await remove('recurring', S.recurring.filter((r) => r.importBatch === batch && !r.deleted).map((r) => r.id), { quiet: true });
   const used = new Set();
   for (const t of txs()) {
     used.add(t.accountId);

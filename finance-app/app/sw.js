@@ -2,7 +2,7 @@
 // shared to Belanja from other apps (a bank SMS, a receipt photo).
 // Change VERSION whenever the app's files change, so phones pick up the new copy.
 
-const VERSION = 'belanja-1.1.0';
+const VERSION = 'belanja-1.2.0';
 const FONTS = 'belanja-fonts';
 const STORES = ['accounts', 'categories', 'transactions', 'budgets', 'recurring', 'inbox', 'memory', 'attachments', 'kv', 'outbox', 'shares'];
 const SHELL = [

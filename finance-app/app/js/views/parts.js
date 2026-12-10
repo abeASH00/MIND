@@ -24,10 +24,13 @@ export function txSub(t) {
 
 export function txRow(t, { balance } = {}) {
   const a = st.idx().acc.get(t.accountId);
-  const cls = t.type === 'i' ? 'inc' : t.type === 't' ? 'xf' : '';
-  const sign = t.type === 'i' ? '+' : t.type === 't' ? '' : '−';
+  // A negative expense is money back (a refund); a negative income was taken back out.
+  const back = t.type !== 't' && t.amount < 0;
+  const cls = t.type === 't' ? 'xf' : (t.type === 'i') !== back ? 'inc' : '';
+  const sign = t.type === 't' ? '' : (t.type === 'i') !== back ? '+' : '−';
   const tags = [];
   if (t.status === 'pending') tags.push('<span class="tg pend">Pending</span>');
+  if (back) tags.push(`<span class="tg">${t.type === 'e' ? 'Refund' : 'Taken back'}</span>`);
   if (t.source === 'notif') tags.push('<span class="tg">Auto</span>');
   if (t.source === 'receipt') tags.push('<span class="tg">Receipt</span>');
   if (t.source === 'recurring') tags.push('<span class="tg">Repeat</span>');
@@ -36,7 +39,7 @@ export function txRow(t, { balance } = {}) {
   const fx = t.fx ? `<small>${esc(t.fx.currency)} ${(t.fx.amount / 100).toFixed(2)}</small>` : balance != null ? `<small>${money(balance)}</small>` : '';
   return `<a class="row" href="#tx-${t.id}">${catBadge(t)}
     <div class="meta"><div class="t">${esc(txTitle(t))}${tags.length || clip ? `<span class="tagline">${tags.join('')}${clip}</span>` : ''}</div><div class="s">${esc(txSub(t))}</div></div>
-    <div class="a num ${cls}">${sign}${money(t.amount, { cur: a?.currency || baseCur() })}${fx}</div></a>`;
+    <div class="a num ${cls}">${sign}${money(Math.abs(t.amount), { cur: a?.currency || baseCur() })}${fx}</div></a>`;
 }
 
 // Transactions grouped under a heading for each day, newest first.

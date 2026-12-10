@@ -43,6 +43,8 @@ function init(name, arg) {
   if (name === 'tx') {
     orig = st.idx().tx.get(arg) || null;
     d = orig ? JSON.parse(JSON.stringify(orig)) : null;
+    // Refunds are stored as negative amounts; the form shows the amount plus a Refund switch.
+    if (d && d.type !== 't' && d.amount < 0) { d.amount = -d.amount; d.refund = true; }
     if (d) touched = { category: true, account: true };
     return;
   }
@@ -112,6 +114,7 @@ function render(arg) {
       <div class="field"><span class="k">When</span><input id="f-date" type="date" value="${esc(d.date)}" aria-label="Date"><input id="f-time" type="time" value="${esc(d.time || '')}" aria-label="Time" style="flex:0 0 auto;width:auto"></div>
       <button type="button" class="field" data-act="labels"><span class="k">Labels</span><span class="v ${labels ? '' : 'placeholder'}">${labels || '<span>None</span>'}</span><span class="chev">${icon('next', 16)}</span></button>
       <label class="field" for="f-notes"><span class="k">Notes</span><textarea id="f-notes" rows="1" placeholder="Anything to remember">${esc(d.notes || '')}</textarea></label>
+      ${d.type !== 't' && !d.splits ? `<label class="field" for="f-refund"><span class="k">${d.type === 'i' ? 'Taken back' : 'Refund'}</span><span class="v"><span class="muted small">${d.type === 'i' ? 'Money that had to go back out' : 'Money you got back'}</span></span><span class="switch"><input type="checkbox" id="f-refund" ${d.refund ? 'checked' : ''}><span></span></span></label>` : ''}
       <label class="field" for="f-pending"><span class="k">Pending</span><span class="v"><span class="muted small">Not gone through the bank yet</span></span><span class="switch"><input type="checkbox" id="f-pending" ${d.status === 'pending' ? 'checked' : ''}><span></span></span></label>
       ${d.type !== 't' && !d.splits ? `<button type="button" class="field" data-act="split"><span class="k">Split</span><span class="v placeholder"><span>Spread over several categories</span></span><span class="chev">${icon('split', 16)}</span></button>` : ''}
       ${d.type !== 't' ? `<button type="button" class="field" data-act="fx"><span class="k">Currency</span><span class="v ${d.fx ? '' : 'placeholder'}"><span>${d.fx ? `${esc(d.fx.currency)} ${(d.fx.amount / 100).toFixed(2)} (1 ${esc(d.fx.currency)} = RM${d.fx.rate.toFixed(4)})` : 'Paid in another currency?'}</span></span><span class="chev">${icon('next', 16)}</span></button>` : ''}
@@ -150,6 +153,7 @@ function mount(el) {
   el.querySelector('#f-time').addEventListener('change', (e) => { d.time = e.target.value; });
   el.querySelector('#f-notes').addEventListener('input', (e) => { d.notes = e.target.value; });
   el.querySelector('#f-pending').addEventListener('change', (e) => { d.status = e.target.checked ? 'pending' : 'cleared'; });
+  el.querySelector('#f-refund')?.addEventListener('change', (e) => { d.refund = e.target.checked; });
   el.querySelector('#f-photo').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -276,6 +280,8 @@ async function save(again) {
   if (!(d.amount > 0)) { toast('Type an amount first.'); openAmount(); return; }
   const tx = { ...(orig || {}), ...d };
   delete tx.repeat;
+  delete tx.refund;
+  if (d.refund && d.type !== 't' && !d.splits) tx.amount = -d.amount;
   if (d.type === 't') {
     if (!d.accountId && !d.toAccountId) return toast('Pick at least one account for this transfer.');
     if (d.accountId && d.accountId === d.toAccountId) return toast('Pick two different accounts.');
