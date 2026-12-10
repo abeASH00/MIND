@@ -65,6 +65,15 @@ Everything in the original plan is built, tested and pushed:
 - Add screen: "Your usual ones" chips in the keypad (most frequent titles, last 90 days).
 - sw.js VERSION belanja-1.1.0 (bump on every change after the first deploy).
 
+## 1.2.0 (10 Dec 2026)
+- Import a Bluecoins backup (.fydb) directly: `app/js/bluecoins.js` (`openBackup` -> `readTables` -> `convertBackup`),
+  sql.js 1.16.0 vendored in `app/vendor/sqljs` (loaded only when importing). Brings accounts (+credit limit/due day),
+  categories, transactions (splits, labels, fx, refunds), starting balances, enabled monthly budgets, repeating bills.
+  importKey = Bluecoins row id, so re-importing a newer backup only adds new rows. Undo removes budgets/repeats too.
+- Refunds: expenses with negative amounts (Refund tag in lists, Refund switch in the form). Income negative = "Taken back".
+- `tests/bluecoins.test.mjs` builds a made-up backup with sql.js. 48 tests pass.
+- Verified privately with the user's real backup: every account balance matches Bluecoins.
+
 ## Ideas for next (ask the user first)
 - Real-world check once the user deploys: MacroDroid message formats from their actual bank apps
   (tune `smart.js` keyword/regex lists with real samples), and their real Bluecoins export columns.

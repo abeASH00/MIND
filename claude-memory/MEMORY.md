@@ -76,8 +76,16 @@ Updated: 2026-12-10 MYT
   * Add screen: "Your usual ones" chips above the keypad (2+ times in 90 days) -> one tap fills title, amount, category, account.
   * Demo republished (same link). Other chats' branches (Kuat workout PWA, MIND audit) don't affect Belanja;
     Kuat notes say MIND's GitHub Pages is used by its docs, so Cloudflare stays the plan for Belanja.
-- STILL WAITING ON THE USER: deploy via SETUP.md; then send real notification texts that were read wrong,
-  and say if they want Belanja moved to its own repo (they'd create an empty repo, e.g. belanja).
+- 2026-12-10 (later): user uploaded their Bluecoins backups (.fydb) into the chat (Drive folder was on another
+  Google account, ahmadsyahin234@gmail.com; the Drive connector here is a.syahinhisham@gmail.com; Remote Control
+  folder "Bluecoins" on PC "SayLOQ" was listed but not offered to cloud sessions).
+  Belanja 1.2.0: imports a Bluecoins backup directly (app/js/bluecoins.js + vendored sql.js 1.16.0, MIT).
+  Checked privately against the real backup: all account balances match Bluecoins exactly; ~2,000 transactions,
+  budgets and repeating bills come across; re-import adds nothing. Real data is NEVER committed (tests use a
+  made-up backup). Also: refunds (negative expenses) supported with a Refund switch/tag.
+  Bluecoins backup format notes are at the top of app/js/bluecoins.js.
+- STILL WAITING ON THE USER: deploy via SETUP.md (step 4 now = pick the .fydb backup); then send real
+  notification texts that were read wrong; optional own repo.
 
 ### Open questions
 1. (answered: replace)
