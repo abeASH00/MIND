@@ -58,6 +58,13 @@ Everything in the original plan is built, tested and pushed:
   plain-text body, share redirect, and the app's Inbox pulling from the server
 - NOT yet tested with a real Anthropic key (no key in this environment) or a real Cloudflare deploy / Firebase project.
 
+## 1.1.0 (10 Dec 2026)
+- `wrangler deploy --dry-run` passes (config, bundle, assets, Durable Object, vars).
+- smart.js: Malay wording, DuitNow, ATM withdrawals, card bill payments, failed/declined, order updates, money sent to people;
+  whole-word account matching. `tests/notifications.test.mjs` has 29 example messages.
+- Add screen: "Your usual ones" chips in the keypad (most frequent titles, last 90 days).
+- sw.js VERSION belanja-1.1.0 (bump on every change after the first deploy).
+
 ## Ideas for next (ask the user first)
 - Real-world check once the user deploys: MacroDroid message formats from their actual bank apps
   (tune `smart.js` keyword/regex lists with real samples), and their real Bluecoins export columns.

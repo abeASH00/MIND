@@ -1,6 +1,6 @@
 # Claude memory: read this first in every new chat
 
-Updated: 2026-11-28 04:05 MYT
+Updated: 2026-12-10 MYT
 
 ## About the user
 - Not a developer. Wants plain-word steps and complete copy-paste files, not diffs.
@@ -66,6 +66,18 @@ Updated: 2026-11-28 04:05 MYT
 - Extras added 28 Nov: Categories › Shops (see/forget learned shops); worker AI code split into
   worker/ai.js with 4 tests of the exact Claude request (17 tests pass in total).
 - No further 3:30am session is scheduled: the build is finished. Next work waits for the user.
+- 2026-12-10 (user: "can you continue?"): Belanja 1.1.0.
+  * Practice Cloudflare deploy (wrangler deploy --dry-run) passes: Worker bundles, 46 app files, Inbox Durable Object, MODEL var.
+  * Notification reader: Malay messages (membayar/kepada, di ... berjaya, menerima daripada, pindahan ke), DuitNow,
+    ATM cash withdrawal -> transfer to cash, paying a credit card from a bank app -> transfer, failed/declined/cancelled -> skipped,
+    shop order updates -> skipped, money sent to a person -> expense. Whole-word account name matching ("eWallet" no longer = "Wallet").
+    29 example messages in tests/notifications.test.mjs; 46 tests pass in total.
+  * Names tidied better ("AHMAD BIN ALI" -> "Ahmad Bin Ali"; KFC/TNB/SDN BHD kept).
+  * Add screen: "Your usual ones" chips above the keypad (2+ times in 90 days) -> one tap fills title, amount, category, account.
+  * Demo republished (same link). Other chats' branches (Kuat workout PWA, MIND audit) don't affect Belanja;
+    Kuat notes say MIND's GitHub Pages is used by its docs, so Cloudflare stays the plan for Belanja.
+- STILL WAITING ON THE USER: deploy via SETUP.md; then send real notification texts that were read wrong,
+  and say if they want Belanja moved to its own repo (they'd create an empty repo, e.g. belanja).
 
 ### Open questions
 1. (answered: replace)
@@ -79,3 +91,4 @@ Updated: 2026-11-28 04:05 MYT
 - 2026-11-26: Built and published phase 1 clickable preview (Belanja).
 - 2026-11-27: Started the full app (core logic modules done). Resume 3:30am 28 Nov.
 - 2026-11-28: Finished the full app v1.0.0 (all screens, server, setup guide, demo).
+- 2026-12-10: 1.1.0: smarter notification reader (Malay etc.), usual-ones chips, deploy check.
