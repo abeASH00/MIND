@@ -33,7 +33,7 @@ CURRENT_SCHEMA: Dict[str, Set[str]] = {
 	'reminders': {
 		'id', 'user_id', 'title', 'text', 'time',
 		'repeat_quantity', 'repeat_interval', 'original_time',
-		'weekdays', 'color'
+		'weekdays', 'color', 'timezone'
 	},
 	'templates': {'id', 'user_id', 'title', 'text', 'color'},
 	'static_reminders': {'id', 'user_id', 'title', 'text', 'color'},

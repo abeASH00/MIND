@@ -25,7 +25,8 @@ from backend.custom_exceptions import (AccessUnauthorized, InvalidDatabaseFile,
                                        UsernameInvalid, UsernameTaken,
                                        UserNotFound)
 from backend.helpers import (RepeatQuantity, SortingMethod,
-                             TimelessSortingMethod, folder_path)
+                             TimelessSortingMethod, folder_path,
+                             is_valid_timezone)
 from backend.server import SERVER
 from backend.settings import _format_setting
 
@@ -389,6 +390,16 @@ class ColorVariable(NonRequiredVersion, BaseInputVariable):
 			isinstance(self.value, str)
 			and color_regex.fullmatch(self.value)
 		)
+
+
+class TimezoneVariable(NonRequiredVersion, BaseInputVariable):
+	name = 'timezone'
+	description = ('The IANA timezone (e.g. `Europe/Amsterdam`) in which '
+	+ 'repeating reminders keep their time of day. Defaults to the timezone '
+	+ 'of the server. When editing, leave out to keep the current one.')
+
+	def validate(self) -> bool:
+		return self.value is None or is_valid_timezone(self.value)
 
 
 class QueryVariable(BaseInputVariable):

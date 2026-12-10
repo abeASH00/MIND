@@ -46,7 +46,8 @@ from frontend.input_validation import (AllowNewAccountsVariable, ColorVariable,
                                        QueryVariable, RepeatIntervalVariable,
                                        RepeatQuantityVariable, SortByVariable,
                                        TextVariable, TimelessSortByVariable,
-                                       TimeVariable, TitleVariable,
+                                       TimeVariable, TimezoneVariable,
+                                       TitleVariable,
                                        UrlPrefixVariable, URLVariable,
                                        UsernameCreateVariable,
                                        UsernameVariable, WeekDaysVariable,
@@ -392,7 +393,7 @@ def api_notification_service(inputs: Dict[str, str], n_id: int):
 				NotificationServicesVariable, TextVariable,
 				RepeatQuantityVariable, RepeatIntervalVariable,
 				WeekDaysVariable,
-				ColorVariable],
+				ColorVariable, TimezoneVariable],
 			description='Add a reminder'
 		),
 	),
@@ -414,7 +415,8 @@ def api_reminders_list(inputs: Dict[str, Any]):
 								repeat_quantity=inputs['repeat_quantity'],
 								repeat_interval=inputs['repeat_interval'],
 								weekdays=inputs['weekdays'],
-								color=inputs['color'])
+								color=inputs['color'],
+								timezone=inputs['timezone'])
 		return return_api(result.get(), code=201)
 
 @api.route(
@@ -464,7 +466,7 @@ def api_test_reminder(inputs: Dict[str, Any]):
 				EditNotificationServicesVariable, TextVariable,
 				RepeatQuantityVariable, RepeatIntervalVariable,
 				WeekDaysVariable,
-				ColorVariable],
+				ColorVariable, TimezoneVariable],
 			description='Edit the reminder'
 		),
 		delete=Method(
@@ -489,7 +491,8 @@ def api_get_reminder(inputs: Dict[str, Any], r_id: int):
 												repeat_quantity=inputs['repeat_quantity'],
 												repeat_interval=inputs['repeat_interval'],
 												weekdays=inputs['weekdays'],
-												color=inputs['color'])
+												color=inputs['color'],
+												timezone=inputs['timezone'])
 		return return_api(result)
 
 	elif request.method == 'DELETE':

@@ -97,6 +97,13 @@ class BrowserTestCase(MindTestCase):
 		self.server.close()
 		# Skip MIND's shutdown(), which prints and logs "Shutting down MIND"
 		WaitressDispatcher.shutdown(self.server.task_dispatcher)
+		# Close connections the browser kept open (keep-alive)
+		for channel in list(self.server._map.values()):
+			if channel is not self.server:
+				try:
+					channel.close()
+				except Exception:
+					pass
 		self.server._map.clear()
 		self.server_thread.join(timeout=5)
 
@@ -551,11 +558,12 @@ class Test_AdminUI(BrowserTestCase):
 
 class Test_TimeModel(BrowserTestCase):
 	"""The time model in the codebase atlas, section 7, in a real browser:
-	times only line up when the browser's timezone matches the server's."""
+	the browser sends real UTC timestamps plus its timezone, whatever the
+	timezone of the server (BUG-18)."""
 
 	TIMEZONE = 'Asia/Tokyo' # UTC+9; the test server runs in UTC
 
-	def test_browser_ahead_of_server(self):
+	def test_browser_in_another_timezone_than_the_server(self):
 		key = self.user_key('alice')
 		self.add_service(key)
 		self.open_as(key)
@@ -565,12 +573,53 @@ class Test_TimeModel(BrowserTestCase):
 		self.page.click('#info-form .options button[type="submit"]')
 		self.page.wait_for_selector('#reminder-tab h2:text-is("Breakfast")')
 
-		stored = self.api('GET', '/reminders/1', key)[1]['result']['time']
-		# 09:00 in Tokyo is 00:00 UTC. The browser subtracts its own offset
-		# once more, so the server (in UTC) fires 9 hours early.
-		self.assertEqual(stored, utc_epoch('2029-12-31T15:00'))
-		# The list looks right, because the browser adds its offset again
+		result = self.api('GET', '/reminders/1', key)[1]['result']
+		# 09:00 in Tokyo is 00:00 UTC: a real UTC timestamp. (It used to be
+		# shifted by the browser's offset once more: 9 hours early.)
+		self.assertEqual(result['time'], utc_epoch('2030-01-01T00:00'))
+		self.assertEqual(result['timezone'], 'Asia/Tokyo')
 		self.assertIn('01/01/2030, 09:00:00', self.page.inner_text('#reminder-tab'))
+
+	def test_edit_form_shows_local_time(self):
+		key = self.user_key('alice')
+		service = self.add_service(key)
+		self.add_reminder(key, [service], title='Lunch', time=utc_epoch('2030-01-01T03:00'))
+		self.open_as(key)
+		self.page.click('#reminder-tab h2:text-is("Lunch")')
+		self.page.wait_for_function('() => document.querySelector("#title-input").value === "Lunch"')
+		self.assertEqual(self.page.input_value('#time-input'), '2030-01-01T12:00')
+
+
+class Test_TimeModelDST(BrowserTestCase):
+	TIMEZONE = 'Europe/Amsterdam'
+
+	def test_daily_reminder_keeps_its_time_after_dst(self):
+		key = self.user_key('alice')
+		self.add_service(key)
+		self.open_as(key)
+		self.page.click('#add-reminder')
+		self.page.fill('#title-input', 'Coffee')
+		self.page.fill('#time-input', '2030-01-10T09:00')
+		self.page.click('#repeat-button')
+		self.page.fill('#repeat-interval', '1')
+		self.page.select_option('#repeat-quantity', 'days')
+		self.page.click('#info-form .options button[type="submit"]')
+		self.page.wait_for_selector('#reminder-tab h2:text-is("Coffee")')
+
+		result = self.api('GET', '/reminders/1', key)[1]['result']
+		self.assertEqual(result['timezone'], 'Europe/Amsterdam')
+		self.assertEqual(result['time'], utc_epoch('2030-01-10T08:00'))
+
+		# In the summer, the next occurrence is still 09:00 in Amsterdam
+		from unittest import mock
+		from backend.reminders import _find_next_time
+		from backend.helpers import RepeatQuantity
+		summer = utc_epoch('2030-07-01T10:00')
+		with mock.patch('backend.reminders.current_time', lambda: summer):
+			next_time = _find_next_time(
+				result['time'], RepeatQuantity.DAYS, 1, None, result['timezone']
+			)
+		self.assertEqual(next_time, utc_epoch('2030-07-02T07:00')) # 09:00 CEST
 
 
 if __name__ == '__main__':

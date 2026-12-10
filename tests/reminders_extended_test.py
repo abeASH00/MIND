@@ -16,8 +16,7 @@ from datetime import datetime
 from unittest import mock
 
 from _harness import (DEFAULT_URL, OTHER_URL, RECORDER, FakeTimer, MindClock,
-                      MindTestCase, frozen_datetime, future, local_ts,
-                      mind_now)
+                      MindTestCase, frozen_time, future, local_ts, mind_now)
 
 from backend.custom_exceptions import (InvalidKeyValue, InvalidTime,
                                        NotificationServiceNotFound,
@@ -38,7 +37,7 @@ MON, TUE, WED, THU, FRI, SAT, SUN = range(7)
 
 def next_time(now: datetime, original: datetime, quantity=None, interval=None, weekdays=None) -> datetime:
 	"""Run `_find_next_time` with "now" frozen, in naive local datetimes."""
-	with mock.patch('backend.reminders.datetime', frozen_datetime(now)):
+	with mock.patch('backend.reminders.current_time', frozen_time(now)):
 		result = _find_next_time(
 			int(original.timestamp()), quantity, interval, weekdays
 		)
@@ -282,6 +281,7 @@ class Test_RemindersAdd(LibraryTestCase):
 			'repeat_interval': None,
 			'weekdays': None,
 			'color': '#3c3c3c',
+			'timezone': None,
 			'notification_services': [self.s1],
 		})
 		self.assertEqual(
@@ -421,7 +421,7 @@ class Test_RemindersRead(LibraryTestCase):
 		self.assertEqual(
 			set(rows['Beta']),
 			{'id', 'title', 'text', 'time', 'repeat_quantity',
-			'repeat_interval', 'weekdays', 'color'}
+			'repeat_interval', 'weekdays', 'color', 'timezone'}
 		)
 		self.assertEqual(rows['Gamma']['weekdays'], [SAT])
 		self.assertIsNone(rows['Beta']['weekdays'])
@@ -619,7 +619,7 @@ class SchedulerTestCase(LibraryTestCase):
 	def setUp(self):
 		super().setUp()
 		self.clock = MindClock(self.START)
-		self._patch('backend.reminders.datetime', self.clock.datetime)
+		self._patch('backend.reminders.current_time', self.clock.now)
 		self._patch('backend.reminders.Timer', FakeTimer)
 		FakeTimer.instances = []
 		self.handler.thread = None

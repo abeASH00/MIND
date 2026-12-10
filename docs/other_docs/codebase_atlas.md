@@ -6,8 +6,9 @@ migration history, how to test, and a report of bugs found during a full
 audit (each with a test that reproduces it).
 
 !!! info "Scope"
-	Written against MIND V1.4.x (database version 10). File and line
-	references are to that version.
+	Written against MIND V1.4.x (database version 10) and updated for the
+	fixes on this branch (database version 11). File and line references are
+	to V1.4.x unless noted.
 
 ## 1. The big picture
 
@@ -162,7 +163,7 @@ users ───────────────┬────────�
                   │                repeat_quantity,    ^                ^
                   │                repeat_interval,    │                │
                   │                original_time,      │                │
-                  │                weekdays  ^         │                │
+                  │                weekdays, timezone  │                │
                   │                          │         │                │
                   └──────────── reminder_services ─────┴────────────────┘
                                  reminder_id | template_id | static_reminder_id   (one of the three)
@@ -181,6 +182,9 @@ config: key → value  (settings, database_version, *_backup hosting settings)
 	- `repeat_quantity` (`minutes`, `hours`, `days`, `weeks`, `months`,
 	  `years`) plus `repeat_interval` (a positive int);
 	- `weekdays`, a comma-separated sorted list of day indexes, Monday = 0.
+- `reminders.timezone` is the IANA name (e.g. `Europe/Amsterdam`) in which
+  repeats keep their time of day; empty means the server's timezone. All
+  times are real UTC epoch timestamps (see [section 7](#7-the-time-model)).
 - `config.value` is a BLOB. Booleans are stored as 0/1 (see
   `settings._format_setting`).
 
@@ -203,29 +207,41 @@ config: key → value  (settings, database_version, *_backup hosting settings)
 
 ## 7. The time model
 
-!!! warning "MIND's timestamps are not plain UTC epochs"
-	Server and browser both shift times by their own UTC offsets. The shifts
-	only cancel out when **the server's timezone equals the browser's**. That
-	is why the installation docs ask you to set `TZ`.
+Since database version 11 (BUG-18):
 
-- **"Now" on the server** is `datetime.utcnow().timestamp()`. That reads
-  the UTC *wall clock* but converts it to an epoch *as if it were local
-  time*. With a server UTC offset of `S` hours, MIND's "now" equals the true
-  epoch minus `S` hours.
-- **The browser** converts the picked local date-time with
-  `new Date(value) / 1000 + getTimezoneOffset() * 60`. With a browser UTC
-  offset of `C` hours, this is the true epoch minus `C` hours.
-- A reminder therefore fires when `true_now − S = picked − C`, i.e. at
-  `picked + (S − C)`. It fires at the right moment only if `S = C`.
-- The browser displays times by adding its own offset again, so the list
-  always *looks* right, even when the server's timezone is wrong.
-- API clients: the API docs say "UTC epoch timestamp". That is only exact
-  for a server running in UTC. On a server in UTC+2, send the true epoch
-  minus 2 hours.
-- Repeats are computed on naive local datetimes (`datetime.fromtimestamp`),
-  so a daily 09:00 reminder stays at 09:00 wall-clock time across daylight
-  saving changes. This is tested in
-  `tests/reminders_extended_test.py::Test_FindNextTime_DST`.
+- **Every stored time is a real UTC epoch timestamp** (seconds since
+  1970-01-01 00:00 UTC), whatever the timezone of the server or the browser.
+  The server's "now" is `backend.helpers.current_time()`. API clients send
+  and receive plain UTC epochs, exactly as the API docs say.
+- **The browser** sends the picked local date-time as a UTC epoch
+  (`new Date(value) / 1000`) together with its IANA timezone
+  (`Intl.DateTimeFormat().resolvedOptions().timeZone`), and shows times with
+  `new Date(time * 1000)` in its own timezone.
+- **Repeats** are calculated by `_find_next_time` in the reminder's
+  timezone (`reminders.timezone`; empty = the server's timezone, i.e. `TZ`):
+	- Days, weeks, months, years and weekdays keep the **time of day**: a
+	  daily 09:00 reminder stays at 09:00 local time when daylight saving
+	  time starts or ends. A time that doesn't exist that day (skipped by
+	  the clock change) moves forward by the gap (02:30 → 03:30); a time that
+	  exists twice uses the first.
+	- Minutes and hours count **elapsed time**: every 2 hours is every 7200
+	  seconds, also across clock changes.
+	- Which **weekday** it is, is decided in the reminder's timezone too
+	  (Monday 00:30 in Tokyo is still Sunday in UTC).
+- Setting `TZ` on the server is now only needed for reminders without a
+  timezone (made through the API without one, or before database version
+  11).
+
+!!! note "Before database version 11"
+	Times were stored as `datetime.utcnow().timestamp()`: the UTC wall clock
+	read as local time, i.e. the real epoch minus the server's UTC offset `S`.
+	The browser subtracted its own offset `C`. A reminder fired at
+	`picked + (S − C)`: only right when server and browser shared a
+	timezone. Even then, repeats drifted by an hour after a daylight saving
+	change, because the offset of the creation date was baked into the
+	stored value. The V10 → V11 migration adds the offset back (the one that
+	applied at that time), so every existing reminder keeps firing at the
+	same moment.
 
 ## 8. The scheduler
 
@@ -324,8 +340,8 @@ mkdir -p db
 python3 -m unittest discover -s ./tests -p '*.py'
 ```
 
-The suite has about 500 tests, runs in about 30 seconds and passes on
-Python 3.8 to 3.13. With Playwright installed, 32 browser tests run as well
+The suite has about 540 tests, runs in about 30 seconds and passes on
+Python 3.8 to 3.13. With Playwright installed, 34 browser tests run as well
 (about one more minute):
 
 ```bash
@@ -348,6 +364,8 @@ python3 -m unittest discover -s ./tests -p '*.py'
 | `input_validation_test.py` | Every input variable, the API docs registry, request parsing. |
 | `api_endpoints_test.py` | Every endpoint end-to-end via Flask's test client. |
 | `frontend_static_test.py` | JS ↔ API consistency (endpoints, error names), templates. |
+| `time_model_test.py` | UTC timestamps, timezones, daylight saving time, the V10 → V11 migration. |
+| `server_test.py` | Restarting, revert-timer flags, the Flask app. |
 | `browser_e2e_test.py` | The real web-UI in headless Chromium against MIND's waitress server (Playwright). Skipped without Playwright. |
 | `*_test.py` (older) | The original tests. |
 
@@ -379,7 +397,7 @@ success" (which fails the run), and you remove the marker.
 ## 12. Known bugs
 
 Found during the audit. Each had at least one reproducing test, marked
-`@known_bug`. **All 17 are fixed**, and those tests now guard against
+`@known_bug`. **All 18 are fixed**, and those tests now guard against
 regressions (search for the bug ID in `tests/` to find them).
 
 ### BUG-01 — The scheduler stops for good after the soonest reminder is deleted or moved later
@@ -663,6 +681,32 @@ Verified live: import + admin login keeps the import; import without login
 is reverted after a minute; a port change without login is reverted after
 a minute.
 
+### BUG-18 — Reminders fire at the wrong time across timezones and daylight saving time
+
+*Severity: high. Status: fixed.* `backend/reminders.py`,
+`frontend/static/js/*.js`, database version 11.
+
+MIND stored times shifted by the server's UTC offset and compared them with
+`datetime.utcnow().timestamp()`, while the browser shifted them by its own
+offset (see the note in [section 7](#7-the-time-model)). Two consequences:
+
+- With the server and the browser in different timezones, reminders fired
+  hours early or late (a browser in Tokyo and a server in UTC: 9 hours
+  early). API clients sending real UTC timestamps were off by the server's
+  offset.
+- **Even in the supported setup** (server `TZ` = the user's timezone),
+  repeating reminders shifted by an hour after a daylight saving change: a
+  daily 09:00 reminder created in winter in Amsterdam fired at 10:00 in
+  summer.
+
+Tests: `tests/time_model_test.py` (including a reminder firing on time with
+the server in Tokyo, DST transitions, the migration) and the browser tests
+`Test_TimeModel` and `Test_TimeModelDST`.
+
+*Fix:* store real UTC epochs, send the browser's timezone with each
+reminder and compute repeats in that timezone with `dateutil.tz`. Database
+version 11 adds `reminders.timezone` and converts existing times.
+
 ## 13. Smaller findings and observations
 
 Not bugs as such, but worth knowing.
@@ -692,8 +736,9 @@ Not bugs as such, but worth knowing.
   Harmless.
 - **The log line in `Reminder.update`** said "Updating notification
   service" instead of "Updating reminder" (fixed).
-- **"Works cross-timezone" (README)** only holds when the server's `TZ`
-  matches the users' timezone, see [section 7](#7-the-time-model).
+- **"Works cross-timezone" (README)** only held when the server's `TZ`
+  matched the users' timezone. Fixed in database version 11 (BUG-18), see
+  [section 7](#7-the-time-model).
 
 ## 14. Migration history
 
@@ -709,3 +754,4 @@ Not bugs as such, but worth knowing.
 | 8 | Jan 2024 | Admin account and admin settings; config values become BLOBs. |
 | 9 | Feb 2024 | Hosting settings move from `MIND.py` into the database. |
 | 10 | Mar 2024 (V1.4.0) | Rewrite the PWA manifest for the URL prefix. |
+| 11 | this branch | Real UTC epochs: add the server's UTC offset to stored times, add `reminders.timezone` (BUG-18). |
