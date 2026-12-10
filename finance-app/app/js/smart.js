@@ -3,20 +3,26 @@
 
 import { parseAmount, tidyName, money, todayISO, nowHM } from './util.js';
 
-const SECURITY = /\b(TAC|OTP)\b|one[- ]time (pin|password|code)|verification code|do not share|jangan kongsi|kod pengesahan|\blog(ged)? ?in\b|new device|password|kata laluan/i;
-const PROMO = /\bpromo|voucher|flash sale|\bsale\b|% ?off\b|\bT&C|terms (and|&) conditions|lucky draw|\bcontest\b|\bwin\b|\bdeals?\b|\boffer\b|up to RM|min(imum)?\.? spend|\benjoy\b|\bredeem|free gift|limited time|percuma|tawaran/i;
-const DELIVERY = /out for delivery|\bparcel\b|\bshipped\b|has been delivered|order (is|has been) (confirmed|packed)|rider is on the way|penghantaran/i;
-const REMINDER = /statement is (now )?ready|e-?statement|bill is (now )?ready|penyata|amount due|due date|payment due|minimum payment|bill reminder|peringatan bil/i;
-const CARD_PAID = /received your payment|payment (has been )?received|thank you for your payment|terima kasih atas bayaran/i;
+const SECURITY = /\b(TAC|OTP)\b|one[- ]time (pin|password|code)|verification code|do not share|jangan kongsi|kod pengesahan|\blog(ged)? ?in\b|log masuk|new device|password|kata laluan/i;
+const PROMO = /\bpromo|voucher|baucar|flash sale|\bsale\b|% ?off\b|\bT&C|terms (and|&) conditions|lucky draw|\bcontest\b|peraduan|\bwin\b|\bdeals?\b|\boffer\b|up to RM|min(imum)?\.? spend|\benjoy\b|nikmati|\bredeem|free gift|limited time|percuma|tawaran|diskaun|promosi/i;
+const DELIVERY = /out for delivery|\bparcel\b|\bshipped\b|has been delivered|order (is|has been) (confirmed|packed|placed)|\border #|rider is on the way|penghantaran|pesanan anda/i;
+const REMINDER = /statement is (now )?ready|e-?statement|bill is (now )?ready|penyata|amount due|due date|payment due|minimum payment|bill reminder|peringatan|perlu dibayar|tarikh akhir|jumlah tertunggak/i;
+const FAILED = /unsuccessful|was not successful|\bfailed\b|\bdeclined\b|\bcancell?ed\b|tidak berjaya|\bgagal\b|dibatalkan|ditolak oleh/i;
+const MONEY_BACK = /refund|credited|dikreditkan|reversal|reversed/i;
+const CARD_PAID = /received your payment|payment (has been )?received|thank you for your payment|terima kasih atas bayaran|bayaran anda telah diterima/i;
+const WITHDRAW = /cash withdrawal|atm withdrawal|withdrawn at|withdrawal of|pengeluaran tunai/i;
+const CARD_BILL = /credit card|kad kredit|card bill|card payment/i;
 
-const EXPENSE = /\b(paid|pay|payment|payments|purchase|purchased|spent|charged|debited|deducted|transaction of|you made|pembayaran|dibayar|bayaran|belian)\b/i;
-const INCOME = /\b(received|receive|credited|incoming|refund|refunded|deposited|salary|gaji|dikreditkan|diterima|cashback of|cashback received|rebate)\b/i;
-const TRANSFER = /\b(transfer|transferred|reload|reloaded|top[- ]?up|topped up|duitnow|pindahan|tambah nilai)\b/i;
+const EXPENSE = /\b(paid|pay|payment|payments|purchase|purchased|spent|charged|debited|deducted|transaction of|you made|pembayaran|membayar|dibayar|bayaran|belian|dicaj|dipotong)\b/i;
+const INCOME = /\b(received|receive|credited|incoming|refund|refunded|deposited|salary|gaji|dikreditkan|diterima|menerima|cashback of|cashback received|rebate)\b/i;
+const TRANSFER = /\b(transfer|transferred|reload|reloaded|top[- ]?up|topped up|duitnow|pindahan|pemindahan|tambah nilai)\b/i;
 const RELOAD = /\b(reload|reloaded|top[- ]?up|topped up|tambah nilai)\b/i;
 
 const AMOUNT = /(?:RM|MYR)\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/i;
 const CARD4 = /(?:ending(?: with)?|ends? with|card|kad|\*{2,}|x{3,})\s*[:#]?\s*(?:[*x]+)?\s*(\d{4})\b/i;
-const MERCHANT = /\b(?:to|at|@|from|merchant:?)\s+([A-Za-z0-9][\w&'’.\-/ ]{1,48}?)(?=\s+(?:on|via|for|using|with|at|ref|reference|is|was|has|dated|txn|trx|\d{1,2}[/-]\d)\b|[.,;!\n]|$)/i;
+// Who was paid: the words after "to", "at", "from" (or Malay kepada, daripada, ke, di), up to a stop word.
+const STOP = 'on|via|for|using|with|at|ref|reference|is|was|has|dated|txn|trx|pada|melalui|untuk|dengan|telah|berjaya|adalah';
+const MERCHANT = new RegExp(`\\b(?:to|at|@|from|merchant:?|kepada|daripada|ke|di)\\s+([A-Za-z0-9][\\w&'’.\\-/ ]{1,48}?)(?=\\s+(?:${STOP})\\b|\\s+-\\s|[.,;!\\n]|$)`, 'i');
 
 /* What a merchant name says about the category.
    key: the default category's key; names: fallbacks for categories imported from Bluecoins. */
@@ -49,7 +55,9 @@ const INCOME_KEYWORDS = [
 
 const liveAccounts = (accounts) => accounts.filter((a) => !a.deleted && !a.archived);
 const names = (a) => [a.name, ...(a.aliases || [])].filter(Boolean).map((x) => x.toLowerCase());
-const mentions = (a, lowerText) => names(a).some((n) => n.length > 1 && lowerText.includes(n));
+const escapeRx = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Whole words only, so "Wallet" doesn't match inside "eWallet".
+const mentions = (a, lowerText) => names(a).some((n) => n.length > 1 && new RegExp(`(^|[^a-z0-9])${escapeRx(n)}($|[^a-z0-9])`).test(lowerText));
 
 export const normMerchant = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 3).join(' ');
 
@@ -68,11 +76,12 @@ export function guessCategory(text, categories, kind = 'expense') {
   return null;
 }
 
-export function findAccount(accounts, n) {
+// opts.ignoreDigits: the card number in the message belongs to the card being paid, not the payer.
+export function findAccount(accounts, n, opts = {}) {
   const live = liveAccounts(accounts);
   const text = `${n.title || ''} ${n.text || ''}`;
   const app = String(n.app || '').toLowerCase();
-  const card = CARD4.exec(text);
+  const card = opts.ignoreDigits ? null : CARD4.exec(text);
   if (card) {
     const a = live.find((x) => String(x.cardDigits || '').split(/[\s,]+/).includes(card[1]));
     if (a) return a;
@@ -100,24 +109,40 @@ export function parseNotification(n, ctx) {
     return junk('No amount in the message');
   }
   if (REMINDER.test(text)) return junk('Bill or statement reminder');
+  if (FAILED.test(text) && !MONEY_BACK.test(text)) return junk('The payment failed or was cancelled, so no money moved');
   const amount = Math.abs(parseAmount(am[1]));
   const isE = EXPENSE.test(text);
   const isI = INCOME.test(text);
   const isT = TRANSFER.test(text);
   if (PROMO.test(text) && !(isE || isI || isT)) return junk('Promotion, no money moved');
   if (/up to RM|min(imum)?\.? spend|% ?off/i.test(text) && !/\b(paid|charged|debited|credited|received|transferred)\b/i.test(text)) return junk('Promotion, no money moved');
+  if (DELIVERY.test(text) && !/\b(paid|charged|debited|deducted|dibayar|membayar)\b/i.test(text)) return junk('Shop order or delivery update, not a payment');
 
   const live = liveAccounts(ctx.accounts);
-  const src = findAccount(ctx.accounts, n);
+  const src = findAccount(ctx.accounts, n, { ignoreDigits: (isE || isT) && CARD_BILL.test(text) });
   const merchantRaw = (MERCHANT.exec(text.slice(am.index)) || MERCHANT.exec(text) || [])[1] || '';
   const merchant = tidyName(merchantRaw);
   const out = { kind: 'unknown', amount, merchant, accountId: src ? src.id : null, toAccountId: null, categoryId: null, confidence: 'low', reason: '' };
 
   // Money moving between the user's own accounts.
   const dest = merchantRaw ? live.find((a) => a.id !== (src && src.id) && mentions(a, merchantRaw.toLowerCase())) : null;
+  // Which of your credit cards a bill payment is for: card digits first, then its name, then your only card.
+  const cardFor = () => {
+    const cards = live.filter((a) => a.type === 'credit' && a.id !== (src && src.id));
+    const d4 = CARD4.exec(text);
+    return (d4 && cards.find((a) => String(a.cardDigits || '').split(/[\s,]+/).includes(d4[1]))) || cards.find((a) => mentions(a, text.toLowerCase())) || (cards.length === 1 ? cards[0] : null);
+  };
+  const card = (isE || isT) && CARD_BILL.test(text) && src && src.type !== 'credit' ? cardFor() : null;
   if (CARD_PAID.test(text) && src && src.type === 'credit') {
     Object.assign(out, { kind: 'transfer', accountId: null, toAccountId: src.id, merchant: merchant || 'Card payment' });
     out.reason = 'A payment into your credit card. Pick the account it came from, or skip it if you already saved it from your bank.';
+  } else if (WITHDRAW.test(text)) {
+    const cash = live.find((a) => a.type === 'cash');
+    Object.assign(out, { kind: 'transfer', toAccountId: cash ? cash.id : null, merchant: 'Cash withdrawal' });
+    out.reason = cash ? `Cash taken out into ${cash.name}, so it isn't counted as spending yet.` : 'Cash taken out. Pick where it went.';
+  } else if (card) {
+    Object.assign(out, { kind: 'transfer', toAccountId: card.id, merchant: `${card.name} payment` });
+    out.reason = `Paying off ${card.name}, so it isn't counted as spending.`;
   } else if (isT && dest) {
     Object.assign(out, { kind: 'transfer', toAccountId: dest.id, merchant: merchant || dest.name });
     out.reason = "Money moving between your own accounts, so it isn't counted as spending.";
@@ -126,7 +151,10 @@ export function parseNotification(n, ctx) {
     out.reason = `A reload into ${src.name}. Pick the account the money came from.`;
   } else if (isI && !isE) out.kind = 'income';
   else if (isE) out.kind = 'expense';
-  else if (isI) out.kind = 'income';
+  else if (isT) {
+    out.kind = 'expense';
+    out.sentTo = true;
+  } else if (isI) out.kind = 'income';
 
   if (out.kind === 'expense' || out.kind === 'income') {
     const memo = merchant && out.kind === 'expense' ? (ctx.memory || []).find((m) => m.id === normMerchant(merchant)) : null;
@@ -141,7 +169,8 @@ export function parseNotification(n, ctx) {
       if (g) {
         out.categoryId = g.category.id;
         out.reason = `Looks like ${g.what}.`;
-      } else out.reason = out.kind === 'income' ? 'Money coming in.' : "A payment, but the shop isn't one Belanja knows yet. Pick a category.";
+      } else if (out.sentTo) out.reason = `Money sent to ${merchant || 'someone'}. Pick a category, or skip it if it went to one of your own accounts.`;
+      else out.reason = out.kind === 'income' ? 'Money coming in.' : "A payment, but the shop isn't one Belanja knows yet. Pick a category.";
     }
   }
   if (out.kind === 'unknown') out.reason = "Couldn't tell what this is. Check it before saving.";

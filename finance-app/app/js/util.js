@@ -143,7 +143,8 @@ export function tidyName(s) {
   return clean
     .split(' ')
     .map((w) => {
-      if (/\d/.test(w) || (w.length <= 3 && /^[A-Z&]+$/.test(w) && !['THE', 'AND', 'DAN', 'BIN', 'KE', 'DI'].includes(w))) return w;
+      // Keep codes like SS2, and short consonant-only abbreviations like KFC, TNB, SDN, BHD, MBPJ.
+      if (/\d/.test(w) || (w.length <= 4 && /^[B-DF-HJ-NP-TV-Z&]+$/.test(w))) return w;
       return w.charAt(0) + w.slice(1).toLowerCase();
     })
     .join(' ');
