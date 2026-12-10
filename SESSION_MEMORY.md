@@ -47,6 +47,15 @@ tests run where Playwright is installed). Everything pushed to
 - `dateutil.tz.gettz('')` returns the *local* zone and `gettz` accepts file
   paths: always validate names with `is_valid_timezone()` first.
 
+**Follow-up (same day):** the user asked what all this is for and what it
+gives them. Explained in plain words: MIND is a self-hosted reminder app
+(this repo is a copy of the open-source original by Casvt, from early
+2024); the work found and fixed 18 bugs and added tests; the benefit
+depends on whether they use MIND. **Open question to the user:** do they
+use MIND, and do they want help setting it up or offering the fixes to
+the original project? Wait for that answer before doing more work.
+**Explain things simply, with few technical words.**
+
 **Next steps (ideas):**
 1. Open a PR (only if the user asks).
 2. The installation docs still stress setting `TZ`; it now only matters
