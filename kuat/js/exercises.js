@@ -3,6 +3,7 @@ import * as Data from './data.js';
 import { html, raw, esc, icon, openSheet, confirmSheet, toast, metaJoin, emptyState, fmtW, fmtDate, linkify, $, $$, revealSelectedPills } from './ui.js';
 import { EXERCISES, PARTS, GEAR } from './exercise-data.js';
 import { exerciseFigure } from './figures.js';
+import { bodyMap, musclesFor, hasPhoto, photoPlayer, photoThumb, MUSCLE_NAMES } from './muscles.js';
 import { exerciseSeries } from './stats.js';
 import { lineChart } from './charts.js';
 
@@ -57,7 +58,7 @@ export async function renderLibrary(ctx) {
         <button class="group-head" data-act="toggle" data-v="${g.id}" aria-expanded="${open}">${g.name}<span class="count" title="Tried / total">${tried}/${g.items.length}</span>${icon('chev', ' class="chev"')}</button>
         <div class="group-body">${g.items.map((ex) => html`
           <a class="item" href="#/exercise/${encodeURIComponent(ex.id)}">
-            <div class="lead fig">${raw(exerciseFigure(ex, { small: true }))}</div>
+            <div class="lead ${hasPhoto(ex) ? 'ph' : 'fig'}">${raw(hasPhoto(ex) ? photoThumb(ex) : exerciseFigure(ex, { small: true }))}</div>
             <div class="body"><div class="title">${ex.name}${isFav(ex.id) ? ' ★' : ''}</div><div class="sub">${raw(metaJoin([gearLine(ex), ex.type === 'time' ? 'Timed hold' : ex.type === 'bw' ? 'Bodyweight' : '', ex.custom ? 'Your exercise' : '']))}</div></div>
             <div class="trail">${icon('chev')}</div></a>`)}</div>
       </div>`;
@@ -86,8 +87,10 @@ export async function renderExercise(ctx, id) {
     <button class="back-btn" data-act="back">${icon('back')} Exercises</button>
     <div class="page-head"><div><h1>${ex.name}</h1><div class="meta sub">${raw(metaJoin([partName(ex.part), gearLine(ex)]))}</div></div>
       <button class="icon-btn ${m.fav ? 'on' : ''}" data-act="fav" aria-label="${m.fav ? 'Remove from favourites' : 'Add to favourites'}" aria-pressed="${!!m.fav}">${icon('star', m.fav ? ' fill="currentColor"' : '')}</button></div>
-    <div class="figure">${raw(exerciseFigure(ex))}</div>
-    ${ex.fig && ex.fig[0] !== ex.fig[1] ? html`<p class="meta center" style="margin-top:6px">Faint figure = start · solid = end</p>` : ''}
+    ${hasPhoto(ex) ? html`${raw(photoPlayer(ex))}<p class="meta center" style="margin-top:6px">The photo moves between the start and end of the exercise.</p>`
+      : html`<div class="figure">${raw(exerciseFigure(ex))}</div>${ex.fig && ex.fig[0] !== ex.fig[1] ? html`<p class="meta center" style="margin-top:6px">Faint figure = start · solid = end</p>` : ''}`}
+    ${(() => { const mu = musclesFor(ex); return mu.p.length ? html`<div class="card"><div class="kicker">Muscles it works</div>${raw(bodyMap(mu))}
+      <div class="map-legend"><span><i style="background:var(--m2)"></i>${mu.p.map((x) => MUSCLE_NAMES[x] || x).join(', ')}</span>${mu.s.length ? html`<span><i style="background:var(--m1)"></i>${mu.s.map((x) => MUSCLE_NAMES[x] || x).join(', ')}</span>` : ''}</div></div>` : ''; })()}
     ${ex.trains ? html`<div class="card"><div class="kicker">What it trains</div><p>${ex.trains}</p></div>` : ''}
     ${ex.steps.length ? html`<div class="card"><div class="kicker">How to do it</div><ol class="steps">${ex.steps.map((s) => html`<li>${s}</li>`)}</ol></div>` : ''}
     ${ex.mistakes.length ? html`<div class="card"><div class="kicker">Common mistakes</div><ul class="bullets">${ex.mistakes.map((s) => html`<li>${s}</li>`)}</ul></div>` : ''}
@@ -176,7 +179,7 @@ export function exercisePicker({ title = 'Choose an exercise', part = null, excl
       .sort((a, b) => (isFav(b.id) - isFav(a.id)) || a.name.localeCompare(b.name));
     if (!items.length) return '<p class="meta center">Nothing here.</p>';
     return String(html`<div class="list">${items.map((e) => html`<button type="button" class="item" data-pick="${e.id}">
-      <div class="lead fig">${raw(exerciseFigure(e, { small: true }))}</div>
+      <div class="lead ${hasPhoto(e) ? 'ph' : 'fig'}">${raw(hasPhoto(e) ? photoThumb(e) : exerciseFigure(e, { small: true }))}</div>
       <div class="body"><div class="title">${e.name}${isFav(e.id) ? ' ★' : ''}</div><div class="sub">${raw(metaJoin([partName(e.part), gearLine(e)]))}</div></div></button>`)}</div>`);
   };
   openSheet({

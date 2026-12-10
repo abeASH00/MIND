@@ -62,3 +62,11 @@ icons/, fonts/
 - 2026-11-28 (chat 1, resumed 03:30 MYT by scheduled task): polish + tests + README. BUILD COMPLETE. MIND's GitHub Pages is used by its docs, so deploy via Netlify (base/publish dir `kuat`) or a new `kuat` repo. Bump sw.js VERSION on every change after deploying.
 - 2026-12-10: user asked to continue. Build already complete and pushed (718d1c8). Waiting on user: deploy (Netlify, base/publish dir kuat) + phone test checklist in README; fix anything they report.
 - 2026-12-10: published a private test preview as a claude.ai artifact (built from a copy in the session scratchpad; CSP meta, manifest and SW stripped since the preview sandbox blocks service workers and downloads). Boots fine. Real app files unchanged.
+- 2026-12-10 (chat 2): user said the workout looked dull and shared screenshots of a commercial fitness app (3D anatomy, muscle maps, rings). Did a visual redesign:
+  - Photos: 43 exercises got 2 public-domain photos each (Free Exercise DB, Unlicense) in img/exercises/<id>-0/1.webp (~1.4 MB). Cross-faded = "moving" demo. Missing: thruster, suitcase-hold, single-leg-rdl (+ custom) → stick figures.
+  - js/exercise-media.js (PHOTOS set + MUSCLES {id:{p,s}}), js/muscles.js (bodyMap(hit,{heat}) hand-drawn front/back SVG, photoPlayer, photoThumb, musclesFor, MUSCLE_NAMES). Note: don't mirror with <use> (CSS doesn't reach clones).
+  - Workout start: dark gradient "cover" with muscle map, exercises/sets/~min, big "Begin workout"; list with photo thumbs + sets×reps + suggested kg.
+  - Active workout now defaults to FOCUS view (A.view 'focus'|'list', A.cur, we.selSet): progress segments, photo, name, recommended weight (tap = why sheet), 3 rings (reps / live rest / sets), big steppers, "Done — set N", set chips, prev/next, list toggle. Supersets jump between exercises.
+  - Finish: confetti + trophy + "Muscles you worked" map. Exercise page: photo + muscle map card. Library/picker: photo thumbs. Progress overview: muscle heat map + % rows.
+  - sw.js VERSION kuat-v2, FILES include new js + all photos. Tested light/dark iPhone 13: zero errors.
+  - Idea not done yet: make the Home "today" card use the same cover style.

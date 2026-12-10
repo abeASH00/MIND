@@ -28,7 +28,9 @@ A few words used below:
 | `js/data.js` | **All data storage** (IndexedDB), backup export and import. The only file to change if cloud sync is ever added |
 | `js/stats.js` | Totals, streaks and personal bests |
 | `js/exercise-data.js` | The 46 built-in exercises, warm-ups, cool-downs and rest-day ideas |
-| `js/figures.js` | The stick-figure drawings for each exercise |
+| `js/figures.js` | The stick-figure drawings for each exercise (used when there's no photo) |
+| `js/muscles.js` | The front/back muscle map and the moving exercise photos |
+| `js/exercise-media.js` | Which exercises have photos, and which muscles each one works |
 | `js/exercises.js` | Exercise library screens, favourites, notes, your own exercises |
 | `js/plans.js` | The 5 ready-made plans and the plan builder |
 | `js/workout.js` | Today's workout: sets, rest timer, supersets, swaps, finish screen |
@@ -40,6 +42,7 @@ A few words used below:
 | `js/home.js` | Home screen |
 | `fonts/` | Fraunces and DM Sans font files plus their licences (free OFL licence) |
 | `icons/` | App icons for Android, iPhone and the browser tab |
+| `img/exercises/` | Exercise photos, two per exercise (start and end). Public domain, from Free Exercise DB. See the README inside |
 | `MEMORY.md` | Build notes, so a future chat knows what's been done |
 
 ## Put it online (free)

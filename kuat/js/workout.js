@@ -9,6 +9,7 @@ import { newRecords, sessionVolume } from './stats.js';
 import { startRest, stopRest, restoreTimer } from './tools.js';
 import { syncReminderInfo } from './settings.js';
 import { exerciseFigure } from './figures.js';
+import { bodyMap, musclesFor, hasPhoto, photoPlayer, photoThumb } from './muscles.js';
 
 export { restoreTimer, startRest };
 
@@ -48,24 +49,53 @@ export async function renderWorkout(ctx) {
   if (!A) return renderStart(ctx);
   keepAwake(true);
   draw(ctx);
-  const tick = setInterval(() => { const el = $('#wk-elapsed', ctx.view); if (el && A) el.textContent = fmtClock((Date.now() - A.startedAt) / 1000); }, 1000);
+  const tick = setInterval(() => { const el = $('#wk-elapsed', ctx.view); if (el && A) el.textContent = fmtClock((Date.now() - A.startedAt) / 1000); updateRestRing(); }, 500);
   ctx.onLeave(() => { clearInterval(tick); save(); });
   // Resume exactly where you left off: scroll to the exercise you were on.
-  if (A.focusUid) setTimeout(() => { const c = $(`[data-card="${CSS.escape(A.focusUid)}"]`, ctx.view); if (c) c.scrollIntoView({ block: 'start' }); }, 50);
+  if (A.focusUid && A.view === 'list') setTimeout(() => { const c = $(`[data-card="${CSS.escape(A.focusUid)}"]`, ctx.view); if (c) c.scrollIntoView({ block: 'start' }); }, 50);
   wire(ctx);
 }
 
 // ---------- No workout running: choose what to do ----------
+const estMinutes = (day, s) => Math.max(5, Math.round(day.exercises.reduce((m, pe) => {
+  const ex = getExercise(pe.exId); const n = pe.sets || 3;
+  return m + n * (40 + (ex && ex.heavy ? s.restHeavy : s.restLight));
+}, 0) / 60 / 5) * 5);
+function dayMuscles(day) {
+  const p = new Set(), sec = new Set();
+  for (const pe of day.exercises) { const m = musclesFor(getExercise(pe.exId)); m.p.forEach((x) => p.add(x)); m.s.forEach((x) => sec.add(x)); }
+  return { p: [...p], s: [...sec].filter((x) => !p.has(x)) };
+}
+
 async function renderStart(ctx) {
   const plan = await activePlan();
   const today = dayFor(plan, new Date());
+  const s = await Data.getSettings();
+  const sessions = await Data.listSessions();
+  const goal = s.goal;
+  const line = (pe) => {
+    const ex = getExercise(pe.exId); if (!ex) return '';
+    const sug = suggestFor(ex, lastPerformance(sessions, ex.id), s, pe.reps);
+    const target = ex.type === 'time' ? `${pe.sets || 3} × ${pe.reps || 30} s` : `${pe.sets || 3} × ${repText(pe.reps, goal)}`;
+    const w = ex.type === 'w' && sug && sug.kg != null ? fmtW(sug.kg) : (ex.type === 'w' ? '' : 'bodyweight');
+    return html`<a class="item ex-line" href="#/exercise/${encodeURIComponent(ex.id)}"><div class="lead ${hasPhoto(ex) ? 'ph' : 'fig'}">${raw(hasPhoto(ex) ? photoThumb(ex) : exerciseFigure(ex, { small: true }))}</div>
+      <div class="body"><div class="title">${ex.name}</div><div class="sub"><b>${target}</b>${w ? raw(`&nbsp;· ${esc(w)}`) : ''}</div></div><div class="trail">${icon('chev')}</div></a>`;
+  };
+  const totalSets = today ? today.exercises.reduce((n, pe) => n + (pe.sets || 3), 0) : 0;
   ctx.mount(html`
-    <div class="page-head"><div><h1>Workout</h1><div class="meta sub">${today ? `Today is ${today.name}.` : 'No workout planned today — train anyway if you like.'}</div></div></div>
-    ${today ? html`<div class="card"><div class="kicker">Today · ${DAYS_LONG[new Date().getDay()]}</div><h3>${today.name}</h3>
-      <p class="meta">${raw(metaJoin([`${today.exercises.length} exercises`, dayParts(today).map(partName).join(', ')]))}</p>
-      <button class="btn block" data-act="start" data-day="${today.id}" style="margin-top:8px">${icon('play')} Start</button></div>` : ''}
-    ${plan && plan.days.length ? html`<div class="section-title">Other days in ${plan.name}</div>
-      <div class="list">${plan.days.filter((d) => !today || d.id !== today.id).map((d) => html`<button class="item" data-act="start" data-day="${d.id}"><div class="lead">${icon('dumbbell')}</div><div class="body"><div class="title">${d.name}</div><div class="sub">${raw(metaJoin([DAYS_LONG[d.weekday], `${d.exercises.length} exercises`]))}</div></div><div class="trail">${icon('play')}</div></button>`)}</div>` : ''}
+    ${today ? html`
+      <div class="cover">
+        <div class="row1"><div><div class="k">Today · ${DAYS_LONG[new Date().getDay()]}</div><h2>${today.name}</h2>
+          <div class="facts"><div><b>${today.exercises.length}</b>exercises</div><div><b>${totalSets}</b>sets</div><div><b>~${estMinutes(today, s)}</b>min</div></div></div>
+          <div>${raw(bodyMap(dayMuscles(today)))}</div></div>
+        <button class="btn go" data-act="start" data-day="${today.id}" style="margin-top:14px">${icon('play')} Begin workout</button>
+      </div>
+      <div class="map-legend"><span><i style="background:var(--m2)"></i>Main muscles</span><span><i style="background:var(--m1)"></i>Helping</span></div>
+      <div class="section-title">What's in it</div>
+      <div class="list">${today.exercises.map(line)}</div>`
+    : html`<div class="page-head"><div><h1>Workout</h1><div class="meta sub">No workout planned today. Train anyway if you like, or enjoy the rest.</div></div></div>`}
+    ${plan && plan.days.length ? html`<div class="section-title">${today ? 'Or another day' : 'Pick a day'} from ${plan.name}</div>
+      <div class="list">${plan.days.filter((d) => !today || d.id !== today.id).map((d) => html`<button class="item" data-act="start" data-day="${d.id}"><div class="lead">${icon('dumbbell')}</div><div class="body"><div class="title">${d.name}</div><div class="sub">${raw(metaJoin([DAYS_LONG[d.weekday], `${d.exercises.length} exercises`, `~${estMinutes(d, s)} min`]))}</div></div><div class="trail">${icon('play')}</div></button>`)}</div>` : ''}
     <div class="section-title">Or</div>
     <div class="list">
       <button class="item" data-act="empty"><div class="lead teal">${icon('plus')}</div><div class="body"><div class="title">Empty workout</div><div class="sub">Add exercises as you go</div></div></button>
@@ -115,6 +145,91 @@ function card(we, idx, ssLabel) {
 }
 
 function draw(ctx) {
+  if (A.view === 'list') return drawList(ctx);
+  return drawFocus(ctx);
+}
+
+// ---------- Focus view: one exercise at a time, big and clear ----------
+const RING_C = 2 * Math.PI * 38;
+function ring(frac, val, label, color, id = '') {
+  const off = RING_C * (1 - Math.max(0, Math.min(1, frac)));
+  return html`<div><div class="ring" ${raw(id ? `id="${id}"` : '')}><svg viewBox="0 0 86 86" aria-hidden="true"><circle class="bg" cx="43" cy="43" r="38"/><circle class="fg" cx="43" cy="43" r="38" stroke="${color}" stroke-dasharray="${RING_C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg><div class="v">${val}</div></div><div class="ring-l">${label}</div></div>`;
+}
+const restState = () => { try { const r = JSON.parse(localStorage.getItem('kuat.rest.v1') || 'null'); return r && r.endAt > Date.now() ? r : null; } catch { return null; } };
+function restRing(ex) {
+  const s = Data.settingsNow();
+  const r = restState();
+  if (r) { const left = (r.endAt - Date.now()) / 1000; return ring(left / r.total, fmtClock(left), 'Resting', 'var(--accent)', 'fx-rest'); }
+  const sec = ex && ex.heavy ? s.restHeavy : s.restLight;
+  return ring(1, fmtClock(sec), 'Rest after', 'var(--line-strong)', 'fx-rest');
+}
+function updateRestRing() {
+  const el = document.getElementById('fx-rest'); if (!el) return;
+  const r = restState(); const fg = el.querySelector('.fg'), v = el.querySelector('.v'), l = el.nextElementSibling;
+  if (!r) { if (l && l.textContent === 'Resting') { fg.style.strokeDashoffset = 0; fg.setAttribute('stroke', 'var(--teal)'); v.textContent = 'Go'; l.textContent = 'Rest done'; } return; }
+  const left = (r.endAt - Date.now()) / 1000;
+  fg.setAttribute('stroke', 'var(--accent)'); fg.style.strokeDashoffset = (RING_C * (1 - left / r.total)).toFixed(1);
+  v.textContent = fmtClock(left); if (l) l.textContent = 'Resting';
+}
+
+function drawFocus(ctx) {
+  const n = A.exercises.length;
+  if (!n) {
+    ctx.mount(html`<div class="fx-top"><span></span><div class="mid"><div class="c">${A.dayName}</div><div class="t" id="wk-elapsed">${fmtClock((Date.now() - A.startedAt) / 1000)}</div></div><button class="btn small" data-act="finish">Finish</button></div>
+      <div class="card flat tinted"><p class="small">Add your first exercise to get going.</p></div>
+      <div class="btn-row" style="margin-top:12px"><button class="btn" data-act="add-ex">${icon('plus')} Add exercise</button></div>
+      <div class="btn-row" style="margin-top:10px"><button class="btn danger-ghost small" data-act="discard">Discard workout</button></div>`);
+    return;
+  }
+  A.cur = Math.max(0, Math.min(n - 1, A.cur || 0));
+  const we = A.exercises[A.cur];
+  const ex = getExercise(we.exId) || { id: '', name: 'Missing exercise', type: 'w', part: 'full', fig: ['stand', 'stand'], gear: [] };
+  const goal = Data.settingsNow().goal;
+  const firstOpen = we.sets.findIndex((x) => !x.done);
+  const si = we.selSet != null && we.sets[we.selSet] ? we.selSet : firstOpen;
+  const doneN = we.sets.filter((x) => x.done).length;
+  const repsTarget = ex.type === 'time' ? (we.reps || 30) : ((we.sug && we.sug.reps) || targetLow(we.reps, goal) || 10);
+  const partner = we.ss ? A.exercises.find((x) => x.ss === we.ss && x.uid !== we.uid) : null;
+  const st = si >= 0 ? we.sets[si] : null;
+  const repPh = ex.type === 'time' ? `${repsTarget}` : `${repsTarget}`;
+  ctx.mount(html`
+    <div class="fx-top"><button class="icon-btn plain" data-act="view-list" aria-label="Show all exercises as a list">${icon('list')}</button>
+      <div class="mid"><div class="c">${A.cur + 1}/${n} · ${partName(ex.part)}</div><div class="t" id="wk-elapsed">${fmtClock((Date.now() - A.startedAt) / 1000)}</div></div>
+      <button class="btn small" data-act="finish">Finish</button></div>
+    <div class="fx-segs">${A.exercises.map((e, i) => html`<button type="button" class="${i === A.cur ? 'cur' : e.sets.length && e.sets.every((x) => x.done) ? 'done' : ''}" data-act="goto" data-i="${i}" aria-label="Exercise ${i + 1}"></button>`)}</div>
+    <div class="fx-media">${raw(hasPhoto(ex) ? photoPlayer(ex) : `<div class="figure">${exerciseFigure(ex)}</div>`)}
+      ${partner ? html`<div class="ss-tag">Superset with ${(getExercise(partner.exId) || {}).name || 'partner'}</div>` : ''}
+      <div class="side"><a href="#/exercise/${encodeURIComponent(we.exId)}" aria-label="How to do ${ex.name}">${icon('info')}</a><button type="button" data-act="swap" data-uid="${we.uid}" aria-label="Swap exercise">${icon('swap')}</button><button type="button" data-act="ex-menu" data-uid="${we.uid}" aria-label="More options">${icon('edit')}</button></div></div>
+    <div class="fx-name"><div><h2>${ex.name}</h2>
+      ${ex.type === 'w' && we.sug && we.sug.kg != null ? html`<button type="button" class="fx-rec" data-act="why" data-uid="${we.uid}">Recommended: <b>${fmtW(we.sug.kg)}${ex.dbs === 2 ? ' each' : ''}</b>${icon('info', ' width="18" height="18"')}</button>`
+        : html`<button type="button" class="fx-rec" data-act="why" data-uid="${we.uid}">${ex.type === 'time' ? 'Hold it steady' : 'Bodyweight'}${icon('info', ' width="18" height="18"')}</button>`}</div>
+      <div>${raw(bodyMap(musclesFor(ex)))}</div></div>
+    <div class="rings">
+      ${ring(1, repsTarget, ex.type === 'time' ? 'Seconds' : 'Reps to aim for', 'var(--teal)')}
+      ${restRing(ex)}
+      ${ring(doneN / we.sets.length, `${doneN}/${we.sets.length}`, 'Sets done', 'var(--hot)')}
+    </div>
+    ${st ? html`<div class="setpad" data-row="${we.uid}:${si}">
+      <div class="hd"><b>Set ${si + 1} of ${we.sets.length}${st.done ? ' · done' : ''}</b><span class="meta">${we.last ? `Last: ${we.last.sets.map((x) => ex.type === 'w' ? `${toDisplay(x.w)}×${x.r}` : `${x.r}`).slice(0, 3).join(', ')}` : 'First time'}</span></div>
+      ${ex.type === 'w' ? html`<div class="bigstep"><button type="button" data-step="w" data-d="-1" aria-label="Lighter">−</button><label><input data-f="w" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="Weight in ${unit()}" placeholder="0" value="${st.w === null ? '' : toDisplay(st.w)}"><span class="u">${unit()}${ex.dbs === 2 ? ' each dumbbell' : ''}</span></label><button type="button" data-step="w" data-d="1" aria-label="Heavier">+</button></div>` : ''}
+      <div class="bigstep"><button type="button" data-step="r" data-d="-1" aria-label="Fewer">−</button><label><input data-f="r" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" aria-label="${ex.type === 'time' ? 'Seconds' : 'Reps'}" placeholder="${repPh}" value="${st.r === null ? '' : st.r}"><span class="u">${ex.type === 'time' ? 'seconds' : 'reps'}</span></label><button type="button" data-step="r" data-d="1" aria-label="More">+</button></div>
+      <button type="button" class="btn doneset" data-tick>${st.done ? 'Undo this set' : html`${icon('check')} Done — set ${si + 1}`}</button>
+    </div>` : html`<div class="setpad fx-done"><div class="big">All ${we.sets.length} sets done</div>
+      <div class="feel"><div class="q">How did that feel?</div>
+      <div class="seg">${[['easy', 'Easy'], ['right', 'Just right'], ['hard', 'Hard']].map(([v, l]) => html`<button type="button" class="${we.feel === v ? 'on' : ''}" data-act="feel" data-uid="${we.uid}" data-v="${v}">${l}</button>`)}</div>
+      ${we.feel === 'hard' ? html`<p class="meta" style="margin:8px 0 0">Noted. Next time stays at this weight. If anything hurt (not just burned), skip it and rest.</p>` : ''}</div>
+      ${A.cur < n - 1 ? html`<button class="btn go" data-act="goto" data-i="${A.cur + 1}" style="margin-top:12px">Next: ${(getExercise(A.exercises[A.cur + 1].exId) || {}).name || 'exercise'} ${icon('chev')}</button>`
+        : html`<button class="btn go" data-act="finish" style="margin-top:12px">${icon('trophy')} Finish workout</button>`}</div>`}
+    <div class="setchips">${we.sets.map((x, i) => html`<button type="button" class="${x.done ? 'done' : ''} ${i === si ? 'cur' : ''}" data-act="pick-set" data-i="${i}">${i + 1}: ${x.done ? (ex.type === 'w' ? `${toDisplay(x.w)}×${x.r}` : `${x.r}`) : '–'}</button>`)}
+      <button type="button" data-act="add-set" data-uid="${we.uid}" aria-label="Add a set">${icon('plus', ' width="16" height="16"')}</button>
+      ${we.sets.length > 1 ? html`<button type="button" data-act="rm-set" data-uid="${we.uid}" aria-label="Remove a set">${icon('minus', ' width="16" height="16"')}</button>` : ''}</div>
+    <div class="fx-nav"><button class="btn ghost" data-act="goto" data-i="${A.cur - 1}" ${A.cur === 0 ? 'disabled' : ''}>${icon('back')} Previous</button><button class="btn ghost" data-act="goto" data-i="${A.cur + 1}" ${A.cur >= n - 1 ? 'disabled' : ''}>Next ${icon('chev')}</button></div>
+    <div class="btn-row" style="margin-top:14px"><button class="btn ghost small" data-act="add-ex">${icon('plus')} Add exercise</button><a class="btn ghost small" href="#/tool/warmup">${icon('flame')} Warm-up</a><a class="btn ghost small" href="#/tool/cooldown">${icon('leaf')} Cool-down</a></div>
+    <div class="btn-row" style="margin-top:10px"><button class="btn danger-ghost small" data-act="discard">Discard workout</button></div>
+  `);
+}
+
+function drawList(ctx) {
   const done = A.exercises.filter((e) => e.sets.length && e.sets.every((x) => x.done)).length;
   const letters = {};
   let n = 0;
@@ -122,7 +237,7 @@ function draw(ctx) {
   ctx.mount(html`
     <div class="card wk-top"><div class="grow"><div class="meta">${A.dayName}</div><div class="t num" id="wk-elapsed">${fmtClock((Date.now() - A.startedAt) / 1000)}</div></div>
       <div class="center"><div class="num" style="font-size:20px">${done}/${A.exercises.length}</div><div class="meta">exercises</div></div>
-      <button class="btn small" data-act="finish">Finish</button></div>
+      <button class="icon-btn plain" data-act="view-focus" aria-label="One exercise at a time">${icon('play')}</button><button class="btn small" data-act="finish">Finish</button></div>
     ${A.exercises.length ? '' : html`<div class="card flat tinted"><p class="small">Add your first exercise to get going.</p></div>`}
     ${A.exercises.map((we, i) => card(we, i, we.ss ? `Superset ${letters[we.ss]} · alternate sets` : ''))}
     <div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="add-ex">${icon('plus')} Add exercise</button></div>
@@ -196,6 +311,15 @@ function wire(ctx) {
     await Data.clearActive(); A = null; stopRest(); keepAwake(false); ctx.refresh();
   });
   ctx.on('finish', () => finish(ctx));
+  ctx.on('view-list', () => { A.view = 'list'; save(); draw(ctx); window.scrollTo(0, 0); });
+  ctx.on('view-focus', () => { A.view = 'focus'; const i = A.exercises.findIndex((e) => e.sets.some((x) => !x.done)); A.cur = i < 0 ? 0 : i; save(); draw(ctx); window.scrollTo(0, 0); });
+  ctx.on('goto', (b) => { const i = Number(b.dataset.i); if (i < 0 || i >= A.exercises.length) return; A.cur = i; A.exercises[i].selSet = null; A.focusUid = A.exercises[i].uid; save(); draw(ctx); window.scrollTo(0, 0); });
+  ctx.on('pick-set', (b) => { const we = A.exercises[A.cur]; we.selSet = Number(b.dataset.i); save(); redraw(ctx); });
+  ctx.on('why', (b) => {
+    const we = findWE(b.dataset.uid), ex = getExercise(we.exId) || { type: 'w' };
+    const lastTxt = we.last ? `Last time (${fmtDate(we.last.date)}): ${we.last.sets.map((x) => ex.type === 'w' ? `${toDisplay(x.w)}×${x.r}` : `${x.r}${ex.type === 'time' ? 's' : ''}`).join(', ')}${ex.type === 'w' ? ' ' + unit() : ''}` : 'First time doing this one, so start light and learn the move.';
+    openSheet({ title: 'Why this weight', cancelLabel: 'Close', body: html`<p>${lastTxt}</p>${we.sug ? html`<div class="suggest"><b>${we.sug.headline}</b><div class="why">${we.sug.why}</div>${we.sug.ideas && we.sug.ideas.length ? html`<ul>${we.sug.ideas.map((x) => html`<li>${x}</li>`)}</ul>` : ''}</div>` : ''}<p class="meta">It's only a suggestion. You choose. If anything hurts, stop.</p>` });
+  });
 }
 
 function onTick(ctx, tick) {
@@ -210,9 +334,10 @@ function onTick(ctx, tick) {
     buzz(25);
   }
   A.focusUid = uid;
+  we.selSet = null;
   save();
   const allDone = we.sets.every((x) => x.done);
-  if (!st.done) { redraw(ctx); return; }
+  if (!st.done) { we.selSet = Number(i); redraw(ctx); return; }
   // Superset: go straight to the partner's matching set, rest after the pair.
   const partner = we.ss ? A.exercises.find((x) => x.ss === we.ss && x.uid !== we.uid) : null;
   // Superset rule: after a set of the FIRST exercise, go straight to the same set of the second
@@ -223,6 +348,7 @@ function onTick(ctx, tick) {
   if (partner && partnerPending !== -1 && (isFirst || allDone)) {
     const pex = getExercise(partner.exId);
     toast(`Now: ${pex ? pex.name : 'next exercise'}, set ${partnerPending + 1}`);
+    if (A.view !== 'list') { A.cur = A.exercises.indexOf(partner); partner.selSet = null; save(); draw(ctx); window.scrollTo(0, 0); return; }
     redraw(ctx);
     setTimeout(() => { const r = $(`[data-row="${CSS.escape(partner.uid + ':' + partnerPending)}"]`, ctx.view); if (r) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
     return;
@@ -230,6 +356,7 @@ function onTick(ctx, tick) {
   const restSec = (ex.heavy || (partner && (getExercise(partner.exId) || {}).heavy)) ? s.restHeavy : s.restLight;
   const nextIdx = we.sets.findIndex((x) => !x.done);
   if (!allDone || nextExercise(we)) startRest(restSec, allDone ? 'Rest — next exercise when ready' : `Rest — then set ${nextIdx + 1}`);
+  if (A.view !== 'list' && partner && !isFirst && partnerPending !== -1) { A.cur = A.exercises.indexOf(partner); partner.selSet = null; save(); draw(ctx); window.scrollTo(0, 0); return; }
   redraw(ctx);
   if (allDone) setTimeout(() => { const c = $(`[data-card="${CSS.escape(uid)}"] .feel`, ctx.view); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
 }
@@ -313,18 +440,33 @@ async function finish(ctx) {
   showSummary(ctx, session, sessions.length + 1);
 }
 
+function confetti() {
+  const cols = ['#ffd75e', '#ff6a4d', '#ffffff', '#7fdbe6', '#ff3d6e', '#a3b4ff'];
+  let out = '';
+  for (let i = 0; i < 36; i++) out += `<i style="left:${(i * 37) % 100}%;background:${cols[i % cols.length]};animation-delay:${((i * 53) % 90) / 100}s;transform:rotate(${i * 29}deg)"></i>`;
+  return out;
+}
+function sessionMuscles(session) {
+  const p = new Set(), sec = new Set();
+  for (const e of session.exercises) { const m = musclesFor(getExercise(e.exId)); m.p.forEach((x) => p.add(x)); m.s.forEach((x) => sec.add(x)); }
+  return { p: [...p], s: [...sec].filter((x) => !p.has(x)) };
+}
+
 function showSummary(ctx, session, count) {
+  buzz([60, 40, 60]);
+  window.scrollTo(0, 0);
   const line = session.pbs.length ? `You beat ${session.pbs.length} personal best${session.pbs.length === 1 ? '' : 's'} today. Lovely work.`
     : count === 1 ? 'Your first session is in the book. The hardest one is done.'
     : session.duration < 900 ? 'Short and done still counts. Nicely fitted in.' : 'Solid session. Rest up and come back fresh.';
   const pbText = (p) => { const ex = getExercise(p.exId) || { name: 'Exercise' }; return p.kind === 'heaviest' ? `${ex.name}: heaviest yet, ${fmtW(p.w)} × ${p.r}` : p.kind === 'best' ? `${ex.name}: best set, ${fmtW(p.w)} × ${p.r}` : p.kind === 'hold' ? `${ex.name}: longest hold, ${p.r} s` : `${ex.name}: most reps, ${p.r}`; };
   ctx.mount(html`
-    <div class="hero" style="margin-top:8px"><div class="hello">Workout done</div><h1 style="color:#fff">${session.dayName}</h1><div class="line">${line}</div></div>
+    <div class="celebrate"><div class="confetti">${raw(confetti())}</div><div class="cup">${icon('trophy')}</div><h1>${session.dayName} done</h1><div class="line">${line}</div></div>
     <div class="card"><div class="summary-big">
       <div><div class="value">${fmtDur(session.duration)}</div><div class="label">total time</div></div>
       <div><div class="value">${fmtBig(session.totalKg)}</div><div class="label">${unit()} lifted</div></div>
       <div><div class="value">${session.exercises.reduce((n, e) => n + e.sets.length, 0)}</div><div class="label">sets</div></div></div></div>
     ${session.pbs.length ? html`<div class="card"><div class="kicker">Personal bests</div>${session.pbs.map((p) => html`<div class="kv"><span class="k">${icon('trophy', ' width="16" height="16"')}</span><span class="v" style="font-weight:500;text-align:left;flex:1">${pbText(p)}</span></div>`)}</div>` : ''}
+    <div class="card"><div class="kicker">Muscles you worked</div>${raw(bodyMap(sessionMuscles(session)))}<div class="map-legend"><span><i style="background:var(--m2)"></i>Main</span><span><i style="background:var(--m1)"></i>Helping</span></div></div>
     <div class="card"><div class="kicker">What you did (weight × reps, ${unit()} per dumbbell)</div>${session.exercises.map((e) => { const ex = getExercise(e.exId) || { name: e.name, type: 'w' }; return html`<div class="kv"><span class="k">${ex.name}</span><span class="v">${e.sets.map((s) => ex.type === 'w' ? `${toDisplay(s.w)}×${s.r}` : `${s.r}${ex.type === 'time' ? 's' : ''}`).join(', ')}</span></div>`; })}</div>
     <div class="btn-row" style="margin-top:12px"><a class="btn ghost" href="#/tool/cooldown">${icon('leaf')} Cool-down</a><a class="btn" href="#/home">Done</a></div>
   `);

@@ -7,6 +7,7 @@ import { totals, weekRange, monthRange, sessionsInRange, personalBests, exercise
 import { lineChart, barChart } from './charts.js';
 import { activePlan, dayFor } from './plans.js';
 import { resizeImage } from './settings.js';
+import { bodyMap, musclesFor, MUSCLE_NAMES } from './muscles.js';
 
 const TABS = [['overview', 'Overview'], ['exercises', 'Exercises'], ['records', 'Records'], ['calendar', 'Calendar'], ['body', 'Body']];
 let period = 'week';
@@ -41,6 +42,24 @@ export async function renderProgress(ctx, tab = 'overview') {
   ctx.on('del-measure', async (b) => { if (await confirmSheet({ title: 'Delete this entry?', message: 'These measurements will be removed.', yes: 'Delete', danger: true })) { await Data.deleteMeasure(b.dataset.id); ctx.refresh(); } });
 }
 
+// ---------- Muscle heat map: which muscles got the most work ----------
+function muscleHeat(list) {
+  const score = {};
+  for (const s of list) for (const e of s.exercises) {
+    const m = musclesFor(getExercise(e.exId)); const n = e.sets.length;
+    m.p.forEach((x) => (score[x] = (score[x] || 0) + n)); m.s.forEach((x) => (score[x] = (score[x] || 0) + n / 2));
+  }
+  const total = Object.values(score).reduce((a, b) => a + b, 0);
+  if (!total) return '';
+  const max = Math.max(...Object.values(score));
+  const lv = (k) => { const v = score[k] || 0; return v ? Math.max(1, Math.ceil((v / max) * 4)) : 0; };
+  const rows = Object.entries(score).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return html`<div class="card"><div class="kicker">Muscles worked ${period === 'week' ? 'this week' : 'this month'}</div>
+    ${raw(bodyMap(lv, { heat: true }))}
+    <div class="map-legend"><span><i style="background:#ffd2b8"></i>A little</span><span><i style="background:#ff6f55"></i>More</span><span><i style="background:#e23c3c"></i>Most</span></div>
+    <div class="musc-rows" style="margin-top:10px">${rows.map(([k, v]) => html`<div class="r"><div>${MUSCLE_NAMES[k] || k}<div class="bar"><span style="width:${(v / max) * 100}%"></span></div></div><div class="pc">${Math.round((v / total) * 100)}%</div></div>`)}</div></div>`;
+}
+
 // ---------- Overview ----------
 function overview(sessions) {
   if (!sessions.length) return String(emptyState('sparkle', 'Finish a workout and your totals, streaks and charts will appear here.', '<a class="btn" href="#/workout">Go to workout</a>'));
@@ -67,6 +86,7 @@ function overview(sessions) {
       <div class="card stat" style="margin:0"><div class="value">${fmtDur(t.sec)}</div><div class="label">time training</div></div>
       <div class="card stat" style="margin:0"><div class="value">${weekStreak(sessions)}</div><div class="label">week streak · best ${bestWeekStreak(sessions)}</div></div>
     </div>
+    ${muscleHeat(list)}
     <div class="card"><div class="kicker">Body parts trained (sets)</div>
       ${partsAll.map((p) => html`<div class="hbar"><span>${p.name}</span><div class="track"><span style="width:${(p.sets / maxSets) * 100}%"></span></div><span class="v">${p.sets}</span></div>`)}
       ${trainedParts.length ? html`<p class="meta" style="margin-top:8px">Most: ${trainedParts.sort((a, b) => b.sets - a.sets)[0].name}.${neglected.length ? '' : ' Nicely balanced.'}</p>` : ''}

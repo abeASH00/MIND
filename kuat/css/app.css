@@ -454,3 +454,98 @@ hr.div { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 }
 .item.tinted { background: var(--accent-soft); }
 .hero + .card, .hero + .grid2, .hero + .list { margin-top: 10px; }
+
+/* ---------- Muscle map, photos, focus workout (v2) ---------- */
+:root { --m0: rgba(120, 140, 170, .22); --sil: rgba(120, 140, 170, .14); --m1: #ffb38a; --m2: #ff5a4e; --hot: #ff5a4e; --hot-soft: rgba(255, 90, 78, .12); }
+.bodymap { width: 100%; height: auto; display: block; }
+.bodymap .sil { fill: var(--sil); }
+.bodymap .m { stroke: var(--card-solid); stroke-width: 1.2; transition: fill .3s; }
+.bodymap .m0 { fill: var(--m0); }
+.bodymap .m1 { fill: var(--m1); }
+.bodymap .m2 { fill: var(--m2); }
+.bodymap.heat .m1 { fill: #ffd2b8; } .bodymap.heat .m2 { fill: #ffa07c; } .bodymap.heat .m3 { fill: #ff6f55; } .bodymap.heat .m4 { fill: #e23c3c; }
+.bodymap .ml { font-size: 15px; fill: var(--muted); font-weight: 500; }
+.map-legend { display: flex; gap: 14px; justify-content: center; font-size: 13px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+.map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+.photo-play { position: relative; aspect-ratio: 3 / 2; border-radius: 20px; overflow: hidden; background: #1c1c22; }
+.photo-play img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.photo-play img.b { animation: kuat-move 2.6s ease-in-out infinite; }
+@keyframes kuat-move { 0%, 30% { opacity: 0; } 45%, 80% { opacity: 1; } 95%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .photo-play img.b { animation: none; opacity: 0; } }
+.item .lead.ph { width: 56px; height: 56px; padding: 0; overflow: hidden; border-radius: 14px; background: #1c1c22; }
+.item .lead.ph .thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Start-of-workout cover */
+.cover { position: relative; border-radius: 26px; overflow: hidden; color: #fff; margin-top: 8px; background: linear-gradient(150deg, #1d2440 0%, #2b2f63 55%, #5a2c5e 100%); padding: 18px 18px 16px; }
+.cover .row1 { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 10px; align-items: center; }
+.cover h2 { color: #fff; font-size: 28px; line-height: 1.05; }
+.cover .k { font-size: 13px; font-weight: 700; color: #ffb38a; margin-bottom: 4px; }
+.cover .facts { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+.cover .facts div { font-size: 13px; color: rgba(255, 255, 255, .75); }
+.cover .facts b { display: block; font-size: 20px; color: #fff; font-variant-numeric: tabular-nums; }
+.cover .bodymap { --sil: rgba(255, 255, 255, .08); --m0: rgba(255, 255, 255, .16); }
+.cover .bodymap .m { stroke: #262a55; }
+.cover .bodymap .ml { fill: rgba(255, 255, 255, .6); }
+.btn.go { width: 100%; min-height: 56px; font-size: 17px; font-weight: 700; border-radius: 18px; background: linear-gradient(90deg, #ff6a4d, #ff3d6e); color: #fff; box-shadow: 0 10px 24px rgba(255, 70, 90, .35); border: 0; letter-spacing: .02em; }
+.ex-line .sub b { color: var(--text); font-weight: 600; }
+
+/* Focus workout */
+.fx-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.fx-top .mid { text-align: center; }
+.fx-top .mid .c { font-weight: 700; font-size: 17px; }
+.fx-top .mid .t { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fx-segs { display: flex; gap: 4px; margin-bottom: 10px; }
+.fx-segs button { flex: 1; height: 6px; border: 0; border-radius: 4px; background: var(--line-strong); padding: 0; }
+.fx-segs button.done { background: var(--teal); }
+.fx-segs button.cur { background: var(--hot); }
+.fx-media { position: relative; }
+.fx-media .photo-play, .fx-media .figure { border-radius: 22px; }
+.fx-media .side { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.fx-media .side a, .fx-media .side button { width: 42px; height: 42px; border-radius: 14px; border: 0; display: grid; place-items: center; background: rgba(255, 255, 255, .9); color: #1b2338; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); }
+.fx-media .ss-tag { position: absolute; left: 10px; top: 10px; margin: 0; }
+.fx-name { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; align-items: center; margin-top: 14px; }
+.fx-name h2 { font-size: 26px; line-height: 1.08; }
+.fx-rec { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 15px; color: var(--muted); background: none; border: 0; padding: 0; text-align: left; }
+.fx-rec b { color: var(--text); font-size: 17px; }
+.fx-rec svg { color: var(--accent); }
+.rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 6px; text-align: center; }
+.ring { position: relative; width: 86px; height: 86px; margin: 0 auto; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 7; }
+.ring .bg { stroke: var(--line-strong); }
+.ring .fg { stroke-linecap: round; transition: stroke-dashoffset .35s; }
+.ring .v { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ring-l { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.setpad { background: var(--card); border: 1px solid var(--card-border); border-radius: 22px; padding: 14px; margin-top: 12px; box-shadow: var(--shadow, 0 6px 20px rgba(31, 74, 138, .08)); }
+.setpad .hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.setpad .hd b { font-size: 17px; }
+.bigstep { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 6px; }
+.bigstep + .bigstep { margin-top: 10px; }
+.bigstep button { height: 52px; border-radius: 16px; border: 0; background: var(--accent-soft); color: var(--accent); font-size: 26px; font-weight: 600; }
+.bigstep label { display: block; text-align: center; }
+.bigstep input { width: 100%; text-align: center; font-size: 30px; font-weight: 700; border: 0; background: transparent; color: var(--text); padding: 2px 0; font-variant-numeric: tabular-nums; }
+.bigstep .u { display: block; font-size: 13px; color: var(--muted); }
+.btn.doneset { width: 100%; min-height: 56px; margin-top: 12px; font-size: 17px; font-weight: 700; border-radius: 18px; background: var(--teal); color: #fff; border: 0; }
+.setchips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; margin-top: 12px; scrollbar-width: none; }
+.setchips button { flex: 0 0 auto; border: 1px solid var(--line-strong); background: var(--card-solid); color: var(--text); border-radius: 12px; padding: 7px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.setchips button.done { background: var(--teal-soft); border-color: transparent; color: var(--teal); font-weight: 600; }
+.setchips button.cur { border-color: var(--hot); box-shadow: 0 0 0 1px var(--hot) inset; }
+.fx-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.fx-done { text-align: center; padding: 10px 4px 2px; }
+.fx-done .big { font-size: 22px; font-weight: 700; }
+
+/* Finish celebration */
+.celebrate { position: relative; text-align: center; padding: 26px 16px 18px; border-radius: 26px; color: #fff; overflow: hidden; margin-top: 8px; background: linear-gradient(160deg, #10a38c, #2f7de1 70%, #6a4bd8); }
+.celebrate h1 { color: #fff; font-size: 30px; margin-top: 8px; }
+.celebrate .line { opacity: .9; margin-top: 6px; }
+.celebrate .cup { width: 84px; height: 84px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .18); }
+.celebrate .cup svg { width: 44px; height: 44px; color: #ffd75e; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: kuat-fall 2.4s ease-in forwards; }
+@keyframes kuat-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(320px) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+.musc-rows .r { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 8px; align-items: center; margin: 6px 0; font-size: 14px; }
+.musc-rows .bar { height: 8px; border-radius: 6px; background: var(--line); margin-top: 3px; overflow: hidden; }
+.musc-rows .bar span { display: block; height: 100%; background: var(--hot); border-radius: 6px; }
+.musc-rows .pc { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
