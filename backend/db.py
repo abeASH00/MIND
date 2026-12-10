@@ -20,7 +20,7 @@ from backend.helpers import RestartVars, folder_path
 from backend.logging import LOGGER, set_log_level
 
 DB_FILENAME = 'db', 'MIND.db'
-__DATABASE_VERSION__ = 10
+__DATABASE_VERSION__ = 11
 __DATEBASE_NAME_ORIGINAL__ = "MIND_original.db"
 
 class DB_Singleton(type):
@@ -310,6 +310,40 @@ def migrate_db(current_db_version: int) -> None:
 
 		current_db_version = 10
 
+	if current_db_version == 10:
+		# V10 -> V11
+		# Times used to be stored as "the UTC wall-clock time read as local
+		# time" (`datetime.utcnow().timestamp()`): real UTC epochs shifted by
+		# the UTC offset of the server. Convert them to real UTC epochs, with
+		# the offset that applied at that time, so that every reminder keeps
+		# firing at the moment it would have. Repeats keep their time of day
+		# in the new `timezone` column, which is empty (= the timezone of the
+		# server) for existing reminders.
+		from dateutil.tz import tzlocal
+
+		columns = [r[1] for r in cursor.execute("PRAGMA table_info(reminders);")]
+		if 'timezone' not in columns:
+			cursor.execute("ALTER TABLE reminders ADD timezone VARCHAR(255);")
+
+		local = tzlocal()
+		def to_utc_epoch(t: Union[int, None]) -> Union[int, None]:
+			if t is None:
+				return None
+			offset = datetime.fromtimestamp(t, local).utcoffset()
+			return round(t + offset.total_seconds())
+
+		cursor.executemany(
+			"UPDATE reminders SET time = ?, original_time = ? WHERE id = ?;",
+			[
+				(to_utc_epoch(t), to_utc_epoch(o), i)
+				for i, t, o in cursor.execute(
+					"SELECT id, time, original_time FROM reminders;"
+				).fetchall()
+			]
+		)
+
+		current_db_version = 11
+
 	return
 
 def setup_db() -> None:
@@ -351,6 +385,7 @@ def setup_db() -> None:
 			weekdays VARCHAR(13),
 			
 			color VARCHAR(7),
+			timezone VARCHAR(255),
 			
 			FOREIGN KEY (user_id) REFERENCES users(id)
 		);

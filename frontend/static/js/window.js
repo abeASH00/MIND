@@ -90,6 +90,14 @@ function toggleWeekDay() {
 	type_buttons.weekday_bar.classList.remove('hidden');
 };
 
+function getTimezone() {
+	try {
+		return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+	} catch (e) {
+		return null;
+	};
+};
+
 function testReminder() {
 	const input = document.getElementById('test-reminder');
 	const cl = document.getElementById('info').classList;
@@ -219,9 +227,10 @@ function submitInfo() {
 	const cl = document.getElementById('info').classList;
 	if (cl.contains('show-add-reminder')) {
 		// Add reminder
-		data['time'] =
-			(new Date(inputs.time.value) / 1000)
-			+ (new Date(inputs.time.value).getTimezoneOffset() * 60);
+		// The picked local date-time as a UTC epoch timestamp, and the
+		// timezone in which repeats should keep their time of day
+		data['time'] = new Date(inputs.time.value) / 1000;
+		data['timezone'] = getTimezone();
 
 		if (type_buttons.repeat_button.dataset.selected === 'true') {
 			data['repeat_quantity'] = type_buttons.repeat_quantity.value;
@@ -262,9 +271,10 @@ function submitInfo() {
 		
 	} else if (cl.contains('show-edit-reminder')) {
 		// Edit reminder
-		data['time'] =
-			(new Date(inputs.time.value) / 1000)
-			+ (new Date(inputs.time.value).getTimezoneOffset() * 60);
+		// The picked local date-time as a UTC epoch timestamp, and the
+		// timezone in which repeats should keep their time of day
+		data['time'] = new Date(inputs.time.value) / 1000;
+		data['timezone'] = getTimezone();
 
 		if (type_buttons.repeat_button.dataset.selected === 'true') {
 			data['repeat_quantity'] = type_buttons.repeat_quantity.value;

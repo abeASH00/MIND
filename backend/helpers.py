@@ -4,10 +4,14 @@
 General functions
 """
 
+from datetime import datetime, tzinfo
 from enum import Enum
 from os.path import abspath, dirname, join
+from re import compile
 from sys import version_info
-from typing import Callable, TypeVar, Union
+from typing import Any, Callable, TypeVar, Union
+
+from dateutil.tz import UTC, gettz, tzlocal
 
 T = TypeVar('T')
 U = TypeVar('U')
@@ -36,6 +40,52 @@ def check_python_version() -> bool:
 		)
 		return False
 	return True
+
+
+# An IANA timezone name, like "Europe/Amsterdam", "UTC" or "Etc/GMT-8".
+# Checked before handing it to `gettz()`, which also accepts file paths.
+timezone_name_regex = compile(r'[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+)*')
+
+
+def current_time() -> float:
+	"""The current time as a UTC epoch timestamp (seconds since 1970-01-01
+	00:00 UTC), independent of the timezone of the server.
+
+	Returns:
+		float: The timestamp.
+	"""
+	return datetime.now(UTC).timestamp()
+
+
+def is_valid_timezone(name: Any) -> bool:
+	"""Check if a value is a known IANA timezone name.
+
+	Args:
+		name (Any): The value to check.
+
+	Returns:
+		bool: Whether it's a known timezone name.
+	"""
+	return (
+		isinstance(name, str)
+		and timezone_name_regex.fullmatch(name) is not None
+		and gettz(name) is not None
+	)
+
+
+def get_timezone(name: Union[str, None]) -> tzinfo:
+	"""Get the timezone with the given IANA name.
+
+	Args:
+		name (Union[str, None]): The name of the timezone. `None` (or an
+		unknown name) gives the local timezone of the server.
+
+	Returns:
+		tzinfo: The timezone.
+	"""
+	if name and is_valid_timezone(name):
+		return gettz(name)
+	return tzlocal()
 
 
 def search_filter(query: str, result: dict) -> bool:

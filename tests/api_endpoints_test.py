@@ -414,7 +414,8 @@ class Test_ReminderEndpoints(MindTestCase):
 		self.assertEqual(body['result'], {
 			'id': 1, 'title': 'Dentist', 'text': 'Bring card', 'time': t,
 			'repeat_quantity': None, 'repeat_interval': None, 'weekdays': None,
-			'color': '#49191e', 'notification_services': [self.service]
+			'color': '#49191e', 'timezone': None,
+			'notification_services': [self.service]
 		})
 		self.assertEqual(self.api('GET', '/reminders/1', self.key)[1]['result'], body['result'])
 

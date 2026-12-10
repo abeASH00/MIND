@@ -14,7 +14,7 @@ This module contains no tests itself. It provides:
 - `FakeApprise` + `RECORDER`: a drop-in replacement for `apprise.Apprise` that
   records every "sent" notification instead of sending it.
 
-- Time helpers (`mind_now`, `future`, `frozen_datetime`) that follow MIND's
+- Time helpers (`mind_now`, `future`, `frozen_time`, `MindClock`) that follow MIND's
   own definition of "now" (see `docs/other_docs/codebase_atlas.md`, section
   "The time model").
 """
@@ -24,12 +24,13 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import unittest
 import warnings
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime
 from threading import current_thread
-from typing import Any, Dict, Iterator, List, Optional, Tuple, Type
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from unittest import TestCase, mock
 
 from apprise import Apprise as RealApprise
@@ -146,66 +147,47 @@ class FakeApprise:
 # Time helpers
 #=====================
 def mind_now() -> float:
-	"""MIND's definition of "now": `datetime.utcnow().timestamp()`.
-
-	That is the *UTC wall clock*, interpreted as a *local* time and converted
-	to an epoch. On a server whose timezone is UTC, this equals `time.time()`.
-	Written without the deprecated `utcnow()`.
-	"""
-	return datetime.now(timezone.utc).replace(tzinfo=None).timestamp()
+	"""The current time the way MIND sees it: a real UTC epoch timestamp
+	(`backend.helpers.current_time()`), independent of the timezone of the
+	machine running the tests."""
+	return time.time()
 
 
 def future(seconds: float = 86400) -> int:
-	"""A MIND timestamp `seconds` in the future."""
+	"""A timestamp `seconds` in the future."""
 	return int(mind_now() + seconds)
 
 
 def local_ts(*args) -> int:
-	"""Epoch of a naive *local* datetime, the way MIND computes them."""
+	"""Epoch of a naive datetime in the *local* timezone of the test process.
+	Repeats without a timezone are calculated in that timezone."""
 	return int(datetime(*args).timestamp())
 
 
-def frozen_datetime(now: datetime) -> Type[datetime]:
-	"""Build a `datetime` subclass whose `utcnow()` always returns `now`.
+def frozen_time(now: datetime) -> Callable[[], float]:
+	"""A replacement for `current_time()` that always returns `now`.
 
-	Use with `mock.patch('backend.reminders.datetime', frozen_datetime(...))`
-	to make the repeat/weekday calculations deterministic.
+	`now` is a naive datetime in the local timezone of the test process. Use
+	with `mock.patch('backend.reminders.current_time', frozen_time(...))` to
+	make the repeat/weekday calculations deterministic.
 	"""
-	class FrozenDatetime(datetime):
-		@classmethod
-		def utcnow(cls):
-			return cls(
-				now.year, now.month, now.day,
-				now.hour, now.minute, now.second, now.microsecond
-			)
-
-	return FrozenDatetime
+	timestamp = now.timestamp()
+	return lambda: timestamp
 
 
 class MindClock:
 	"""A controllable clock for `backend.reminders`.
 
-	`clock.datetime` is a `datetime` subclass whose `utcnow()` returns the
-	clock's current time, expressed so that `utcnow().timestamp() == clock.ts`
-	(i.e. `clock.ts` is "now" in MIND's time frame). Patch it in with
-	`mock.patch('backend.reminders.datetime', clock.datetime)` and move time
-	with `clock.ts = ...` or `clock.advance(seconds)`.
+	Patch it in with `mock.patch('backend.reminders.current_time', clock.now)`
+	and move time with `clock.ts = ...` or `clock.advance(seconds)`. `clock.ts`
+	is a UTC epoch timestamp, like everything MIND stores.
 	"""
 
 	def __init__(self, ts: float) -> None:
 		self.ts = ts
-		clock = self
 
-		class ClockDatetime(datetime):
-			@classmethod
-			def utcnow(cls):
-				d = datetime.fromtimestamp(clock.ts)
-				return cls(
-					d.year, d.month, d.day,
-					d.hour, d.minute, d.second, d.microsecond
-				)
-
-		self.datetime = ClockDatetime
+	def now(self) -> float:
+		return self.ts
 
 	def advance(self, seconds: float) -> float:
 		self.ts += seconds

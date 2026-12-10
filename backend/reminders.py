@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
+from math import floor
 from sqlite3 import IntegrityError
 from threading import RLock, Timer, current_thread, main_thread
 from typing import TYPE_CHECKING, Callable, List, Optional, Union
@@ -10,6 +11,7 @@ from typing import TYPE_CHECKING, Callable, List, Optional, Union
 from apprise import Apprise
 from dateutil.relativedelta import relativedelta
 from dateutil.relativedelta import weekday as du_weekday
+from dateutil.tz import resolve_imaginary
 from flask import has_app_context
 
 from backend.custom_exceptions import (InvalidKeyValue, InvalidTime,
@@ -17,7 +19,8 @@ from backend.custom_exceptions import (InvalidKeyValue, InvalidTime,
                                        ReminderNotFound)
 from backend.db import DB_Singleton, DBConnection, get_db
 from backend.helpers import (RepeatQuantity, Singleton, SortingMethod,
-                             search_filter, when_not_none)
+                             current_time, get_timezone, search_filter,
+                             when_not_none)
 from backend.logging import LOGGER
 from backend.notification_service import check_notification_services
 
@@ -48,17 +51,66 @@ def __next_selected_day(
 		weekdays
 	)[0]
 
+#: Longest possible length of a calendar unit in seconds (a day can be 25
+#: hours long when daylight saving time ends). Used to skip ahead safely.
+#: (Keyed by value: `RepeatQuantity` members are unhashable.)
+_MAX_UNIT_SECONDS = {
+	RepeatQuantity.DAYS.value: 25 * 3600,
+	RepeatQuantity.WEEKS.value: 7 * 24 * 3600 + 3600,
+	RepeatQuantity.MONTHS.value: 31 * 24 * 3600 + 3600,
+	RepeatQuantity.YEARS.value: 366 * 24 * 3600 + 3600
+}
+
+def _to_wall_clock(timestamp: float, tz: tzinfo) -> datetime:
+	"""Convert a UTC epoch timestamp to the (naive) wall-clock time in a
+	timezone.
+
+	Args:
+		timestamp (float): The UTC epoch timestamp.
+		tz (tzinfo): The timezone.
+
+	Returns:
+		datetime: The naive wall-clock time.
+	"""
+	return datetime.fromtimestamp(timestamp, tz).replace(tzinfo=None)
+
+def _to_timestamp(wall_clock: datetime, tz: tzinfo) -> int:
+	"""Convert a (naive) wall-clock time in a timezone to a UTC epoch
+	timestamp.
+
+	A wall-clock time that doesn't exist (skipped when daylight saving time
+	starts) is moved forward by the size of the gap, e.g. 02:30 becomes 03:30.
+	A wall-clock time that exists twice (when daylight saving time ends) is
+	the first of the two.
+
+	Args:
+		wall_clock (datetime): The naive wall-clock time.
+		tz (tzinfo): The timezone.
+
+	Returns:
+		int: The UTC epoch timestamp.
+	"""
+	return int(resolve_imaginary(wall_clock.replace(tzinfo=tz)).timestamp())
+
 def _find_next_time(
 	original_time: int,
 	repeat_quantity: Union[RepeatQuantity, None],
 	repeat_interval: Union[int, None],
-	weekdays: Union[List[int], None]
+	weekdays: Union[List[int], None],
+	timezone: Union[str, None] = None
 ) -> int:
 	"""Calculate the next timestep based on original time and repeat/interval
 	values.
 
+	Repeats in minutes and hours count elapsed time: every 2 hours is every
+	7200 seconds, also across daylight saving time changes. Repeats in days,
+	weeks, months and years and weekday repeats keep the time of day in the
+	given timezone: a daily 09:00 reminder stays at 09:00, also after daylight
+	saving time starts or ends.
+
 	Args:
-		original_time (int): The original time of the repeating timestamp.
+		original_time (int): The original time of the repeating timestamp,
+		as a UTC epoch timestamp.
 
 		repeat_quantity (Union[RepeatQuantity, None]): If set, what the quantity
 		is of the repetition.
@@ -68,33 +120,47 @@ def _find_next_time(
 		weekdays (Union[List[int], None]): If set, on which days the time can
 		continue. Monday is 0, Sunday is 6.
 
+		timezone (Union[str, None], optional): The IANA name of the timezone
+		to keep the time of day in. `None` uses the timezone of the server.
+			Defaults to None.
+
 	Returns:
-		int: The next timestamp in the future.
+		int: The next timestamp in the future, as a UTC epoch timestamp.
 	"""
 	if weekdays is not None:
 		weekdays.sort()
 
-	new_time = datetime.fromtimestamp(original_time)
-	current_time = datetime.fromtimestamp(datetime.utcnow().timestamp())
+	tz = get_timezone(timezone)
+	now = current_time()
+	result = original_time
 
-	if repeat_quantity is not None and new_time <= current_time:
-		# Always step from the original time (original + n * interval)
-		# instead of adding the interval to the previous result. Months and
-		# years get clamped to shorter months, and accumulating would keep
-		# that clamp: Jan 31 -> Feb 28 -> Mar 28 instead of Mar 31.
-		original = new_time
-		if repeat_quantity in (RepeatQuantity.MONTHS, RepeatQuantity.YEARS):
-			td = relativedelta(**{repeat_quantity.value: repeat_interval})
-			n = 0
-			while new_time <= current_time:
-				n += 1
-				new_time = original + td * n
+	if repeat_quantity is not None and original_time <= now:
+		if repeat_quantity in (RepeatQuantity.MINUTES, RepeatQuantity.HOURS):
+			# Elapsed time: jump straight to the first step in the future
+			step = int(
+				timedelta(**{repeat_quantity.value: repeat_interval})
+				.total_seconds()
+			)
+			n = floor((now - original_time) / step) + 1
+			result = original_time + step * n
 
 		else:
-			# Fixed length steps: jump straight to the first one in the future
-			step = timedelta(**{repeat_quantity.value: repeat_interval})
-			n = (current_time - original) // step + 1
-			new_time = original + step * n
+			# Calendar time: step through wall-clock times, always counting
+			# from the original (original + n * interval) instead of adding
+			# the interval to the previous result. Months and years get
+			# clamped to shorter months, and accumulating would keep that
+			# clamp: Jan 31 -> Feb 28 -> Mar 28 instead of Mar 31.
+			original = _to_wall_clock(original_time, tz)
+			td = relativedelta(**{repeat_quantity.value: repeat_interval})
+
+			# Skip ahead to a step that is surely not past now yet
+			n = max(0, floor(
+				(now - original_time)
+				/ (_MAX_UNIT_SECONDS[repeat_quantity.value] * repeat_interval)
+			))
+			while result <= now:
+				n += 1
+				result = _to_timestamp(original + td * n, tz)
 
 	elif repeat_quantity is None and weekdays is not None:
 		# If the 'free' date is not one of the selected weekdays, it is forced
@@ -105,18 +171,19 @@ def _find_next_time(
 		# Thurday, not Wednesday. If the date is one of the selected weekdays,
 		# it can be used as is (if it's in the future).
 		# Afterwards, it can run normally to push the timestamp into the future.
+		new_time = _to_wall_clock(original_time, tz)
 		one_to_go = new_time.weekday() not in weekdays
-		while one_to_go or new_time <= current_time:
+		while one_to_go or result <= now:
 			next_day = __next_selected_day(weekdays, new_time.weekday())
 			proposed_time = new_time + relativedelta(weekday=du_weekday(next_day))
 			if proposed_time == new_time:
 				proposed_time += relativedelta(weekday=du_weekday(next_day, 2))
 			new_time = proposed_time
+			result = _to_timestamp(new_time, tz)
 			one_to_go = False
 
-	result = int(new_time.timestamp())
 	LOGGER.debug(
-		f'{original_time=}, {current_time=} ' +
+		f'{original_time=}, {now=}, {timezone=} ' +
 		f'and interval of {repeat_interval} {repeat_quantity} ' +
 		f'leads to {result}'
 	)
@@ -181,7 +248,8 @@ class Reminder:
 				repeat_quantity,
 				repeat_interval,
 				weekdays,
-				color
+				color,
+				timezone
 			FROM reminders
 			WHERE id = ?
 			LIMIT 1;
@@ -208,7 +276,8 @@ class Reminder:
 		repeat_quantity: Union[None, RepeatQuantity] = None,
 		repeat_interval: Union[None, int] = None,
 		weekdays: Union[None, List[int]] = None,
-		color: Union[None, str] = None
+		color: Union[None, str] = None,
+		timezone: Union[None, str] = None
 	) -> dict:
 		"""Edit the reminder.
 
@@ -243,6 +312,10 @@ class Reminder:
 			of the reminder, which is shown in the web-ui.
 				Defaults to None.
 
+			timezone (Union[None, str], optional): The new IANA timezone in
+			which repeats keep their time of day. `None` keeps the current one.
+				Defaults to None.
+
 		Note about args:
 			Either repeat_quantity and repeat_interval are given, weekdays is
 			given or neither, but not both.
@@ -258,7 +331,8 @@ class Reminder:
 		LOGGER.info(
 			f'Updating reminder {self.id}: '
 			+ f'{title=}, {time=}, {notification_services=}, {text=}, '
-			+ f'{repeat_quantity=}, {repeat_interval=}, {weekdays=}, {color=}'
+			+ f'{repeat_quantity=}, {repeat_interval=}, {weekdays=}, {color=}, '
+			+ f'{timezone=}'
 		)
 		cursor = get_db()
 
@@ -281,7 +355,7 @@ class Reminder:
 
 		if time is not None:
 			if not repeated_reminder:
-				if time < datetime.utcnow().timestamp():
+				if time < current_time():
 					raise InvalidTime
 			time = round(time)
 
@@ -297,7 +371,8 @@ class Reminder:
 				weekdays,
 				lambda w: ",".join(map(str, sorted(w)))
 			),
-			'color': color
+			'color': color,
+			'timezone': timezone
 		}
 		for k, v in new_values.items():
 			if (
@@ -316,7 +391,8 @@ class Reminder:
 				data["time"],
 				data["repeat_quantity"],
 				data["repeat_interval"],
-				weekdays
+				weekdays,
+				data["timezone"]
 			)
 			cursor.execute("""
 				UPDATE reminders
@@ -328,7 +404,8 @@ class Reminder:
 					repeat_interval=?,
 					weekdays=?,
 					original_time=?,
-					color=?
+					color=?,
+					timezone=?
 				WHERE id = ?;
 				""", (
 					data["title"],
@@ -339,6 +416,7 @@ class Reminder:
 					data["weekdays"],
 					data["time"],
 					data["color"],
+					data["timezone"],
 					self.id
 			))
 
@@ -353,7 +431,8 @@ class Reminder:
 					repeat_quantity=?,
 					repeat_interval=?,
 					weekdays=?,
-					color=?
+					color=?,
+					timezone=?
 				WHERE id = ?;
 				""", (
 					data["title"],
@@ -363,6 +442,7 @@ class Reminder:
 					data["repeat_interval"],
 					data["weekdays"],
 					data["color"],
+					data["timezone"],
 					self.id
 			))
 
@@ -441,7 +521,8 @@ class Reminders:
 					repeat_quantity,
 					repeat_interval,
 					weekdays,
-					color
+					color,
+					timezone
 				FROM reminders
 				WHERE user_id = ?;
 				""",
@@ -500,7 +581,8 @@ class Reminders:
 		repeat_quantity: Union[None, RepeatQuantity] = None,
 		repeat_interval: Union[None, int] = None,
 		weekdays: Union[None, List[int]] = None,
-		color: Union[None, str] = None
+		color: Union[None, str] = None,
+		timezone: Union[None, str] = None
 	) -> Reminder:
 		"""Add a reminder
 
@@ -531,6 +613,11 @@ class Reminders:
 			reminder, which is shown in the web-ui.
 				Defaults to None.
 
+			timezone (Union[None, str], optional): The IANA timezone in which
+			repeats keep their time of day. `None` means the timezone of the
+			server.
+				Defaults to None.
+
 		Note about args:
 			Either repeat_quantity and repeat_interval are given,
 			weekdays is given or neither, but not both.
@@ -545,10 +632,11 @@ class Reminders:
 		"""
 		LOGGER.info(
 			f'Adding reminder with {title=}, {time=}, {notification_services=}, '
-			+ f'{text=}, {repeat_quantity=}, {repeat_interval=}, {weekdays=}, {color=}'
+			+ f'{text=}, {repeat_quantity=}, {repeat_interval=}, {weekdays=}, '
+			+ f'{color=}, {timezone=}'
 		)
 		
-		if time < datetime.utcnow().timestamp():
+		if time < current_time():
 			raise InvalidTime
 		time = round(time)
 
@@ -573,7 +661,8 @@ class Reminders:
 				original_time,
 				repeat_quantity,
 				repeat_interval,
-				weekdays
+				weekdays,
+				timezone
 			)
 		else:
 			original_time = None
@@ -598,9 +687,10 @@ class Reminders:
 				repeat_quantity, repeat_interval,
 				weekdays,
 				original_time,
-				color
+				color,
+				timezone
 			)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 			""", (
 				self.user_id,
 				title, text,
@@ -609,7 +699,8 @@ class Reminders:
 				repeat_interval,
 				weekdays_str,
 				original_time,
-				color
+				color,
+				timezone
 		)).lastrowid
 
 		try:
@@ -752,7 +843,8 @@ class ReminderHandler(metaclass=Singleton):
 			when_not_none(
 				reminder["weekdays"],
 				lambda w: [int(d) for d in w.split(',')]
-			)
+			),
+			reminder['timezone']
 		)
 		get_db().execute(
 			"UPDATE reminders SET time = ? WHERE id = ?;",
@@ -777,7 +869,8 @@ class ReminderHandler(metaclass=Singleton):
 							title, text,
 							repeat_quantity, repeat_interval,
 							weekdays,
-							original_time
+							original_time,
+							timezone
 						FROM reminders
 						WHERE time = ?;
 						""",
@@ -866,7 +959,7 @@ class ReminderHandler(metaclass=Singleton):
 		t = (
 			delay
 			if delay is not None else
-			time - datetime.utcnow().timestamp()
+			time - current_time()
 		)
 		self.thread = Timer(
 			t,

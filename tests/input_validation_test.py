@@ -371,6 +371,7 @@ class Test_InputValidation(MindTestCase):
 			'repeat_interval': 2,
 			'weekdays': None,
 			'color': None,
+			'timezone': None,
 		})
 
 	def test_extra_keys_are_ignored(self):
