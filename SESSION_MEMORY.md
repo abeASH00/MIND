@@ -68,6 +68,17 @@ per-job service (websites/CVs made with my help) as the faster, more
 reliable but hands-on option. **Waiting for:** what topics they know and
 how many hours a week they can spend, before building anything.
 
+**Follow-up 3:** the user shared screenshots of an existing budgeting app
+(looks like Bluecoins) and asked for an app with that look, then asked
+instead for something easier for quick money. I advised that a clone of
+an existing (free) app isn't a quick earner, and suggested, fastest
+first: selling things they don't use anymore, tutoring (math/physics/
+engineering subjects, I prepare the materials), and small jobs for people
+they already know. **Waiting for:** which one they want to try.
+
+**Privacy:** this repository is **public** (a fork of Casvt/MIND), so
+this file is public too. Keep anything personal out of it.
+
 **Next steps (ideas):**
 1. Open a PR (only if the user asks).
 2. The installation docs still stress setting `TZ`; it now only matters
