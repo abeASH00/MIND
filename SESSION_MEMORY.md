@@ -6,6 +6,55 @@ Newest session on top.
 
 ---
 
+## Session 2 — 2026-12-10 — continue from before
+
+**Ask:** "Can you continue from before."
+
+**What I did:** picked up the open items from session 1's "next steps":
+
+1. **Fixed the time model (BUG-18).** Proved first (simulation with the
+   real code) that even in the supported setup (server `TZ` = user's TZ) a
+   daily 09:00 reminder created in winter fires at 10:00 in summer, and that
+   different server/browser timezones shift reminders by hours. Fix:
+   - all times are real UTC epochs (`backend.helpers.current_time()`);
+   - reminders have a `timezone` (IANA name, sent by the browser, optional
+     in the API, strictly validated); day/week/month/year/weekday repeats
+     keep their time of day in it across DST, minute/hour repeats count
+     elapsed time (`_find_next_time` in `backend/reminders.py`);
+   - DB version 11: adds `reminders.timezone`, converts old times by adding
+     the UTC offset of that time (reminders keep firing at the same moment);
+   - JS: `window.js` sends `new Date(v)/1000` + timezone, `library.js` /
+     `show.js` display without offset arithmetic.
+   - New `tests/time_model_test.py` (26 tests) + 2 browser tests.
+2. **CI:** `.github/workflows/*.yml` used retired `ubuntu-20.04`; now
+   `ubuntu-22.04`, actions v4/v5, tests also on pull requests, Python
+   3.8–3.13, plus a browser-test job (Playwright + Chromium). Checked with
+   actionlint 1.7.12 (can't run GitHub Actions from here).
+3. Atlas updated: section 7 rewritten, BUG-18 added, migration v11, test
+   table.
+
+Commits: `b115fb2` (time model), `122b96e` (CI), plus this memory update.
+
+**Status:** 542 tests, all green on Python 3.8, 3.11 and 3.13 (34 browser
+tests run where Playwright is installed). Everything pushed to
+`ccr-a5821806-a7lub3`. No PR opened (not asked).
+
+**Notes:**
+- The harness clock changed: patch `backend.reminders.current_time` (with
+  `MindClock(...).now` or `frozen_time(naive_local_dt)`), not `datetime`.
+- `RepeatQuantity` members are unhashable (BaseEnum quirk): key dicts by
+  `.value`.
+- `dateutil.tz.gettz('')` returns the *local* zone and `gettz` accepts file
+  paths: always validate names with `is_valid_timezone()` first.
+
+**Next steps (ideas):**
+1. Open a PR (only if the user asks).
+2. The installation docs still stress setting `TZ`; it now only matters
+   for reminders without a timezone. Could be softened.
+3. Templates don't store a timezone (they have no time), fine as is.
+
+---
+
 ## Session 1 — 2026-11-26 — "Operation Big MIND"
 
 **Ask:** "Think of something that will use most of this session's tokens and
