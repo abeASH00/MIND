@@ -47,6 +47,11 @@ tests run where Playwright is installed). Everything pushed to
 - `dateutil.tz.gettz('')` returns the *local* zone and `gettz` accepts file
   paths: always validate names with `is_valid_timezone()` first.
 
+**Open item:** offering these fixes to the original project (Casvt/MIND)
+is not started. Check the original's latest version first (it has changed
+since this copy). This session's GitHub access only covers this repo, so
+the user would submit it.
+
 **Next steps (ideas):**
 1. Open a PR (only if the user asks).
 2. The installation docs still stress setting `TZ`; it now only matters
