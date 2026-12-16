@@ -11,6 +11,26 @@ Newest session on top.
 
 ---
 
+## Session 3 — 2026-12-16 — history cleanup, MIND paused
+
+**Asked:** erase the old personal notes from this file's git history, and
+pause the MIND work until the user asks to continue.
+
+**Did:**
+- Rewrote this branch's history (`git filter-branch` over the commits after
+  `e7ca00f`) so that no old version of this file contains personal notes.
+  Only `SESSION_MEMORY.md` changed in each commit; the code is identical.
+  Force-pushed. The IDs of all commits from the bug-fix commit on changed
+  (the references below are updated).
+- Checked this repo for a reported attack that plants `.claude/settings.json`
+  in GitHub repos: no `.claude/` files in any branch, `.vscode/settings.json`
+  is harmless, every push came from the owner's account to Claude session
+  branches.
+
+**Status:** MIND work is paused. Continue only when the user asks.
+
+---
+
 ## Session 2 — 2026-12-10 — continue from before
 
 **Ask:** "Can you continue from before."
@@ -38,7 +58,7 @@ Newest session on top.
 3. Atlas updated: section 7 rewritten, BUG-18 added, migration v11, test
    table.
 
-Commits: `b115fb2` (time model), `122b96e` (CI), plus this memory update.
+Commits: `dbfd4e3` (time model), `6371594` (CI), plus this memory update.
 
 **Status:** 542 tests, all green on Python 3.8, 3.11 and 3.13 (34 browser
 tests run where Playwright is installed). Everything pushed to
@@ -94,9 +114,9 @@ Branch: `ccr-a5821806-a7lub3` (pushed to origin). Commits, oldest first:
 
 1. `f2af902` tests + harness + bug reproductions (455 tests)
 2. `e7ca00f` codebase atlas + this memory file + CLAUDE.md
-3. `480cd60` fixes for BUG-01..16
-4. `2bdffcf` browser end-to-end tests
-5. `c6ac817` fix for BUG-17 (restart crash) + `tests/server_test.py`
+3. `d225714` fixes for BUG-01..16
+4. `b28b887` browser end-to-end tests
+5. `f4f3490` fix for BUG-17 (restart crash) + `tests/server_test.py`
 
 Final count: **514 tests** (482 without Playwright), all green on Python
 3.8, 3.11 and 3.13. No PR opened (the user didn't ask for one).
