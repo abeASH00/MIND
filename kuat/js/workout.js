@@ -57,11 +57,11 @@ export async function renderWorkout(ctx) {
 }
 
 // ---------- No workout running: choose what to do ----------
-const estMinutes = (day, s) => Math.max(5, Math.round(day.exercises.reduce((m, pe) => {
+export const estMinutes = (day, s) => Math.max(5, Math.round(day.exercises.reduce((m, pe) => {
   const ex = getExercise(pe.exId); const n = pe.sets || 3;
   return m + n * (40 + (ex && ex.heavy ? s.restHeavy : s.restLight));
 }, 0) / 60 / 5) * 5);
-function dayMuscles(day) {
+export function dayMuscles(day) {
   const p = new Set(), sec = new Set();
   for (const pe of day.exercises) { const m = musclesFor(getExercise(pe.exId)); m.p.forEach((x) => p.add(x)); m.s.forEach((x) => sec.add(x)); }
   return { p: [...p], s: [...sec].filter((x) => !p.has(x)) };

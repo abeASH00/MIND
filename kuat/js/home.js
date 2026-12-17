@@ -6,7 +6,8 @@ import { getExercise, partName, searchExercises } from './exercises.js';
 import { weekStreak, weekRange, sessionsInRange, totals, sessionVolume } from './stats.js';
 import { backupAgeDays, doExport } from './settings.js';
 import { REST_DAY_IDEAS } from './exercise-data.js';
-import { startWorkout } from './workout.js';
+import { startWorkout, estMinutes, dayMuscles } from './workout.js';
+import { bodyMap } from './muscles.js';
 
 function streakLine(n, thisWeek) {
   if (n === 0) return 'Every streak starts with one session. No rush.';
@@ -43,13 +44,20 @@ export async function renderHome(ctx) {
   let todayCard;
   if (active) {
     const done = active.exercises.filter((e) => e.sets.length && e.sets.every((x) => x.done)).length;
-    todayCard = html`<div class="card tinted"><div class="kicker">Workout in progress</div><h3>${active.dayName || 'Workout'}</h3>
-      <p class="meta">${done} of ${active.exercises.length} exercises done. Everything you typed is saved.</p>
-      <a class="btn block" href="#/workout">${icon('play')} Carry on</a></div>`;
+    const allSets = active.exercises.reduce((n, e) => n + e.sets.length, 0), setsDone = active.exercises.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
+    const pctDone = allSets ? Math.round((setsDone / allSets) * 100) : 0;
+    todayCard = html`<div class="cover"><div class="row1"><div><div class="k">Workout in progress</div><h2>${active.dayName || 'Workout'}</h2>
+      <div class="facts"><div><b>${done}/${active.exercises.length}</b>exercises done</div><div><b>${setsDone}/${allSets}</b>sets</div><div><b>${pctDone}%</b>done</div></div></div>
+      <div>${raw(bodyMap(dayMuscles(active)))}</div></div>
+      <p class="small" style="margin:10px 0 0;color:rgba(255,255,255,.75)">Everything you typed is saved.</p>
+      <a class="btn go" href="#/workout" style="margin-top:12px">${icon('play')} Carry on</a></div>`;
   } else if (todayDay && !doneToday) {
-    todayCard = html`<div class="card"><div class="kicker">Today · ${DAYS_LONG[today.getDay()]}</div><h3>${todayDay.name}</h3>
-      <p class="meta">${raw(metaJoin([`${todayDay.exercises.length} exercises`, dayParts(todayDay).map(partName).join(', ')]))}</p>
-      <div class="btn-row" style="margin-top:10px"><button class="btn" data-act="start">${icon('play')} Start</button><a class="btn ghost" href="#/tool/warmup">Warm-up</a></div></div>`;
+    const sets = todayDay.exercises.reduce((n, pe) => n + (pe.sets || 3), 0);
+    todayCard = html`<div class="cover"><div class="row1"><div><div class="k">Today · ${DAYS_LONG[today.getDay()]}</div><h2>${todayDay.name}</h2>
+      <div class="facts"><div><b>${todayDay.exercises.length}</b>exercises</div><div><b>${sets}</b>sets</div><div><b>~${estMinutes(todayDay, s)}</b>min</div></div></div>
+      <div>${raw(bodyMap(dayMuscles(todayDay)))}</div></div>
+      <button class="btn go" data-act="start" style="margin-top:14px">${icon('play')} Begin workout</button>
+      <a class="cover-link" href="#/tool/warmup">${icon('flame', ' width="16" height="16"')} Warm up first (5 min)</a></div>`;
   } else if (doneToday) {
     todayCard = html`<div class="card teal"><div class="kicker">Today</div><h3>Done for today</h3><p class="small">Good work. Rest is when the strength actually gets built.</p><a class="btn ghost small" href="#/tool/cooldown">Cool-down stretches</a></div>`;
   } else {

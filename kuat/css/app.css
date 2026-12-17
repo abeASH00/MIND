@@ -549,3 +549,4 @@ hr.div { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .musc-rows .bar { height: 8px; border-radius: 6px; background: var(--line); margin-top: 3px; overflow: hidden; }
 .musc-rows .bar span { display: block; height: 100%; background: var(--hot); border-radius: 6px; }
 .musc-rows .pc { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.cover-link { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; color: rgba(255, 255, 255, .85); font-size: 14px; font-weight: 500; text-decoration: none; min-height: 36px; }

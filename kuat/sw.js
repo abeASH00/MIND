@@ -1,6 +1,6 @@
 // Kuat service worker: keeps a copy of every app file on the phone so the app opens
 // with no internet. It never contacts any other website.
-const VERSION = 'kuat-v2';
+const VERSION = 'kuat-v3';
 const FILES = [
   './', './index.html', './manifest.json', './css/app.css',
   './js/app.js', './js/ui.js', './js/data.js', './js/stats.js', './js/exercise-data.js', './js/exercises.js', './js/figures.js', './js/charts.js',
