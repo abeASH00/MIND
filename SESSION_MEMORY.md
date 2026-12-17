@@ -29,10 +29,7 @@ pause the MIND work until the user asks to continue.
 - Also checked the owner's other GitHub repositories (all branches): none
   has the attack's files (`.claude/`, `.gemini/`, `.cursor/`,
   `.vscode/tasks.json`, `.github/setup.js`) and none changed since 2025.
-- The owner's computer could not be checked from a cloud session (its
-  Remote Control folders are not offered to cloud sessions). Gave the user
-  a read-only check to paste into Claude Code on that computer, started
-  in a new empty folder.
+- AI Hulud check finished: nothing found anywhere, nothing to fix.
 
 **Status:** MIND work is paused. Continue only when the user asks.
 
