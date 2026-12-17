@@ -3,7 +3,7 @@
 import * as st from '../store.js';
 import { esc, money, todayISO, nowHM, initials } from '../util.js';
 import { icon } from '../icons.js';
-import { openSheet, pickCategory, pickAccount, keypad, toast, badge } from '../ui.js';
+import { openSheet, pickCategory, pickAccount, keypad, toast, badge, catIconBadge } from '../ui.js';
 import { app, go } from '../app.js';
 import * as capture from '../capture.js';
 
@@ -27,7 +27,7 @@ function card(it) {
       <button type="button" class="chip" data-act="pickTo" data-id="${it.id}"><span>${esc(acc.get(p.toAccountId)?.name || 'To?')}</span></button></div></div>`;
   } else {
     const c = st.idx().cat.get(p.categoryId);
-    guess = `${c ? badge(initials(c.name), st.catColor(c.id)) : badge('?', 'c0')}<div class="meta"><div class="ttl">${esc(p.merchant || (p.kind === 'income' ? 'Money in' : 'Payment'))}</div><div class="chips" style="margin-top:6px">
+    guess = `${c ? catIconBadge(c.id) : badge('?', 'c0')}<div class="meta"><div class="ttl">${esc(p.merchant || (p.kind === 'income' ? 'Money in' : 'Payment'))}</div><div class="chips" style="margin-top:6px">
       <button type="button" class="chip" data-act="pickCat" data-id="${it.id}"><span>${esc(c ? c.name : 'Category?')}</span>${icon('down', 12)}</button>
       <button type="button" class="chip" data-act="pickAcc" data-id="${it.id}"><span>${esc(acc.get(p.accountId)?.name || 'Account?')}</span>${icon('down', 12)}</button></div></div>`;
   }
@@ -47,8 +47,7 @@ function render() {
   const items = st.S.inbox.filter((i) => i.status === 'new').sort((a, b) => b.receivedAt - a.receivedAt);
   const junk = st.S.inbox.filter((i) => i.status === 'junk').sort((a, b) => b.receivedAt - a.receivedAt).slice(0, 40);
   const s = st.S.settings;
-  let html = `<header class="top"><div class="top-t"><h1>Inbox</h1><div class="sub">Payments read from your bank and e-wallet messages</div></div>
-    <div class="top-r"><button type="button" class="iconbtn" data-act="check" aria-label="Check for new messages">${icon('refresh', 20)}</button></div></header>
+  let html = `<p class="muted small" style="margin:0 2px 10px">Payments read from your bank and e-wallet messages. Nothing is saved until you tap Save.</p>
     <div class="tools"><button type="button" class="btn" data-act="paste">${icon('edit', 18)}Paste a message</button><a class="btn" href="#receipt">${icon('receipt', 18)}Scan a receipt</a><a class="btn" href="#add">${icon('plus', 18)}Type it in</a></div>`;
   if (!app.demo && !app.trial && !s.appKey) {
     html += `<div class="card" style="margin-bottom:12px"><b>Catch payments automatically</b><p class="muted small" style="margin:6px 0 10px">Connect Belanja to your phone's notifications and payments land here by themselves. It takes about 15 minutes, once.</p><a class="btn primary" href="#prefs">Set it up</a></div>`;
@@ -89,6 +88,7 @@ async function saveItem(it) {
 
 export default {
   render,
+  appbar: () => `<button type="button" class="iconbtn flat" data-act="check" aria-label="Check for new messages">${icon('refresh', 20)}</button>`,
   actions: {
     pickCat: async (b) => {
       const it = find(b.dataset.id);

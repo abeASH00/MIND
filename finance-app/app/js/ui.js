@@ -1,7 +1,7 @@
 // Belanja: shared screen pieces: short messages, bottom sheets, pickers and the calculator keypad.
 
 import { esc, money, initials } from './util.js';
-import { icon, ACCOUNT_ICON } from './icons.js';
+import { icon, ACCOUNT_ICON, categoryIcon } from './icons.js';
 import * as st from './store.js';
 
 /* ---------------- Short message at the bottom ---------------- */
@@ -78,11 +78,21 @@ export function confirmBox(message, { ok = 'OK', danger = false, title = 'Are yo
 export function badge(text, color = 'c0', size = 36) {
   return `<span class="badge${color === 'c4' ? ' ink-dark' : ''}" style="--b:var(--${esc(color)});width:${size}px;height:${size}px;font-size:${Math.round(size * 0.36)}px" aria-hidden="true">${esc(text)}</span>`;
 }
+// A round badge for a category: its picture when the name suggests one, otherwise its initials.
+export function catIconBadge(catId, size = 36) {
+  const c = st.idx().cat.get(catId);
+  if (!c) return badge('?', 'c0', size);
+  const p = c.parentId ? st.idx().cat.get(c.parentId) : null;
+  const color = st.catColor(catId);
+  const ic = categoryIcon(c.name, p ? p.name : '');
+  if (!ic) return badge(initials(c.name), color, size);
+  return `<span class="badge${color === 'c4' ? ' ink-dark' : ''}" style="--b:var(--${esc(color)});width:${size}px;height:${size}px" aria-hidden="true">${icon(ic, Math.round(size * 0.5))}</span>`;
+}
+
 export function catBadge(t, size = 36) {
   if (t.type === 't') return `<span class="badge xf" style="width:${size}px;height:${size}px" aria-hidden="true">${icon('swap', Math.round(size * 0.5))}</span>`;
   if (t.splits && t.splits.length > 1) return `<span class="badge xf" style="width:${size}px;height:${size}px" aria-hidden="true">${icon('split', Math.round(size * 0.5))}</span>`;
-  const c = st.idx().cat.get(t.categoryId);
-  return badge(c ? initials(c.name) : '?', st.catColor(t.categoryId), size);
+  return catIconBadge(t.categoryId, size);
 }
 export function accBadge(a, size = 36) {
   return `<span class="badge acc" style="width:${size}px;height:${size}px" aria-hidden="true">${icon(ACCOUNT_ICON[a.type] || 'wallet', Math.round(size * 0.5))}</span>`;
@@ -140,7 +150,7 @@ export function pickCategory({ kind = 'expense', current, title = 'Choose a cate
         return `<div class="grp"><div class="label"><span class="dot" style="--b:var(--${esc(p.color || 'c0')})"></span>${esc(p.name)}</div><div class="chip-opts">${allowParent && kids.length ? opt({ ...p, name: 'All of ' + p.name }, p.color) : ''}${list.map((c) => opt(c, p.color)).join('')}</div></div>`;
       })
       .join('')}
-    <p class="muted small">Add or rename categories in More › Categories.</p>`;
+    <p class="muted small">Add or rename categories in ☰ menu › Categories.</p>`;
   return new Promise((resolve) => {
     openSheet({
       title,

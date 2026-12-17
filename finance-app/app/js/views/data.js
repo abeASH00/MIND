@@ -182,7 +182,7 @@ async function exportFile(kind) {
 export default {
   render,
   mount,
-  parent: '#more',
+  parent: '#home',
   actions: {
     fmt: (b) => { dateFormat = b.dataset.v; app.refresh(); },
     cancelImp: () => { an = null; bcT = null; app.refresh(); },

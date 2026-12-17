@@ -178,3 +178,6 @@ export function seeded(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// A share as a percent for people: tiny but real shares read "under 1%" instead of a misleading 0%.
+export const pctText = (share) => (share > 0 && share < 0.005 ? 'under 1%' : `${Math.round(share * 100)}%`);

@@ -3,7 +3,7 @@
 import * as st from '../store.js';
 import { esc, money, initials, nowHM } from '../util.js';
 import { icon } from '../icons.js';
-import { keypad, pickCategory, pickAccount, toast, badge, shrinkImage, blobToBase64 } from '../ui.js';
+import { keypad, pickCategory, pickAccount, toast, badge, catIconBadge, shrinkImage, blobToBase64 } from '../ui.js';
 import { app, go } from '../app.js';
 import * as capture from '../capture.js';
 
@@ -96,7 +96,7 @@ function render() {
   <div class="seg-ctl" style="margin-top:12px"><button type="button" class="${mode === 'one' ? 'on' : ''}" data-act="mode" data-v="one">One category</button><button type="button" class="${mode === 'split' ? 'on' : ''}" data-act="mode" data-v="split">Split by category</button></div>`;
   if (mode === 'one') {
     const c = st.idx().cat.get(d.categoryId);
-    html += `<div class="fields" style="margin-top:10px"><button type="button" class="field" data-act="cat"><span class="k">Category</span><span class="v ${c ? '' : 'placeholder'}">${c ? badge(initials(c.name), st.catColor(c.id), 24) : ''}<span>${c ? esc(st.catLabel(c.id, true)) : 'Choose a category'}</span></span><span class="chev">${icon('next', 16)}</span></button></div>`;
+    html += `<div class="fields" style="margin-top:10px"><button type="button" class="field" data-act="cat"><span class="k">Category</span><span class="v ${c ? '' : 'placeholder'}">${c ? catIconBadge(c.id, 26) : ''}<span>${c ? esc(st.catLabel(c.id, true)) : 'Choose a category'}</span></span><span class="chev">${icon('next', 16)}</span></button></div>`;
   } else {
     html += `<div class="list" style="margin-top:10px">${d.items.map((it, i) => `<div class="split-row"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.name)}</span>${catChip(it.categoryId, 'itemCat', i)}<span class="num">${money(it.amount)}</span></div>`).join('')}</div>
       <div class="card small" style="margin-top:10px">${g.list.map((x) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(st.catLabel(x.categoryId, true))}</span><b class="num">${money(x.amount)}</b></div>`).join('')}

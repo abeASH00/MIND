@@ -1,28 +1,23 @@
-// Belanja: Budgets. A monthly limit overall and per category, with how much is left per day.
+// Belanja: Budget. The month's total spending against its budget, then each category group
+// (tap to open or close) with its categories. Every bar shows how much is used and where today is.
 
 import * as st from '../store.js';
-import { esc, money, initials } from '../util.js';
-import { periodFor, shiftPeriod, periodLabel, budgetProgress, childMap, lines, toBase } from '../calc.js';
+import { esc, money, diffDays, pctText } from '../util.js';
+import { periodFor, shiftPeriod, periodLabel, periodDays, budgetProgress, childMap, lines, toBase } from '../calc.js';
 import { icon } from '../icons.js';
-import { meter } from '../charts.js';
-import { keypad, pickCategory, pickFrom, openSheet, toast, badge } from '../ui.js';
+import { paceBar } from '../charts.js';
+import { keypad, pickCategory, pickFrom, toast, catIconBadge } from '../ui.js';
 import { app, opts, baseCur } from '../app.js';
 import { periodBar } from './parts.js';
+import { budgetTotal } from './home.js';
 
 let p = null;
+let showAll = false;
+const closed = new Set();
 
-const stateWord = { ok: ['ok', 'On track'], near: ['warn', 'Close to the limit'], over: ['bad', 'Over'] };
-
-function row(b) {
-  const c = st.idx().cat.get(b.budget.categoryId);
-  const [cls, word] = stateWord[b.state];
-  const live = app.today >= p.start && app.today <= p.end;
-  return `<button type="button" class="budget" data-act="edit" data-id="${b.budget.id}">
-    <div class="top1"><span class="nm">${badge(initials(c ? c.name : 'All'), b.budget.categoryId ? st.catColor(b.budget.categoryId) : 'c0', 26)}<span>${esc(c ? st.catLabel(c.id, true) : 'Everything')}</span></span><span class="pill ${cls}">${word}</span></div>
-    ${meter(b.pct, b.state, `${Math.round(b.pct * 100)}% used`)}
-    <div class="sub2 num"><span>${money(b.spent)} of ${money(b.limit)}</span><span>${b.left >= 0 ? `${money(b.left)} left${live && b.perDay ? ` · ${money(b.perDay)} a day` : ''}` : `${money(-b.left)} over`}</span></div>
-  </button>`;
-}
+const stateOf = (pct, pace) => (pct > 1 ? 'over' : pace != null && pct > pace + 0.15 ? 'near' : 'ok');
+const leftText = (spent, limit) => (spent <= limit ? `${money(limit - spent)} left from ${money(limit)}` : `${money(spent - limit)} over ${money(limit)}`);
+const pctChip = (pct) => `<span class="pct${pct > 1 ? ' over' : ''}">${Math.round(pct * 100)}%</span>`;
 
 function render() {
   if (!p) p = periodFor('month', app.today, opts());
@@ -30,53 +25,133 @@ function render() {
   const kids = childMap(st.S.categories);
   const accMap = st.idx().acc;
   const list = st.S.budgets.filter((b) => !b.deleted).map((b) => budgetProgress(b, all, kids, accMap, p, app.today, baseCur()));
-  const overall = list.find((b) => !b.budget.categoryId);
-  const cats = list.filter((b) => b.budget.categoryId).sort((a, b) => b.pct - a.pct);
-  const covered = new Set();
-  for (const b of cats) { covered.add(b.budget.categoryId); for (const k of kids.get(b.budget.categoryId) || []) covered.add(k); }
-  let outside = 0;
+  const byCat = new Map(list.filter((b) => b.budget.categoryId).map((b) => [b.budget.categoryId, b]));
+  const live = p.start <= app.today && app.today <= p.end;
+  const pace = live ? (diffDays(p.start, app.today) + 1) / periodDays(p) : null;
+
+  // Spending per category in this period (splits counted per part, refunds take away).
+  const spent = new Map();
+  let total = 0;
   for (const t of all) {
     if (t.type !== 'e' || t.date < p.start || t.date > p.end) continue;
-    for (const ln of lines(t)) if (!covered.has(ln.categoryId)) outside += toBase(ln.amount, accMap.get(t.accountId), baseCur());
+    const acc = accMap.get(t.accountId);
+    for (const ln of lines(t)) {
+      const v = toBase(ln.amount, acc, baseCur());
+      spent.set(ln.categoryId, (spent.get(ln.categoryId) || 0) + v);
+      total += v;
+    }
   }
-  let html = `<header class="top"><button type="button" class="iconbtn" data-act="back" aria-label="Back">${icon('back')}</button><div class="top-t"><h1>Budgets</h1><div class="sub">Limits reset every month</div></div>
-    <div class="top-r"><button type="button" class="iconbtn" data-act="add" aria-label="Add a budget">${icon('plus', 20)}</button></div></header>${periodBar(periodLabel(p, opts()))}`;
-  html += overall ? `<div class="list">${row(overall)}</div>` : `<button type="button" class="cta" data-act="addOverall"><span class="ico">${icon('target', 18)}</span><span class="meta"><b>Set a limit for all spending</b><span>One number for the whole month</span></span><span class="chev">${icon('next', 18)}</span></button>`;
-  html += `<h2 class="sec">By category</h2>`;
-  html += cats.length ? `<div class="list">${cats.map(row).join('')}</div>` : `<div class="card"><div class="empty" style="padding:10px">No category budgets yet. Tap + to add one, for example Food & Drinks.</div></div>`;
-  if (cats.length && outside) html += `<p class="muted small">${money(outside)} spent this month in categories without a budget.</p>`;
+
+  const bt = budgetTotal(list);
+  let html = periodBar(periodLabel(p, opts()));
+  html += `<section class="bsum"><div class="bhead"><span class="bt">Expense</span><span class="big num">${money(total)}</span></div>`;
+  if (bt.limit) {
+    const pct = total / bt.limit;
+    html += `<div class="bline">${pctChip(pct)}<span class="num">${leftText(total, bt.limit)}</span></div>${paceBar(pct, pace, stateOf(pct, pace))}`;
+  } else {
+    html += `<div class="bline"><span>No budget yet</span><button type="button" class="link" data-act="add">Set one</button></div>`;
+  }
+  html += `</section>`;
+
+  // Groups with spending but no budget at all wait at the bottom in one short list,
+  // unless "Show every category" is on.
+  const loose = [];
+  for (const parent of st.parents('expense')) {
+    const children = st.children(parent.id);
+    const ids = [parent.id, ...children.map((c) => c.id)];
+    const pSpent = ids.reduce((s, id) => s + (spent.get(id) || 0), 0);
+    const own = byCat.get(parent.id);
+    const kidLimits = children.reduce((s, c) => s + (byCat.get(c.id)?.limit || 0), 0);
+    const pLimit = own ? own.limit : kidLimits;
+    if (!showAll && !pLimit) {
+      if (pSpent) loose.push({ parent, pSpent });
+      continue;
+    }
+    const shownKids = children.filter((c) => showAll || spent.get(c.id) || byCat.has(c.id));
+    const isClosed = closed.has(parent.id);
+    html += `<div class="bgroup"><button type="button" class="bparent" data-act="toggle" data-id="${parent.id}" aria-expanded="${!isClosed}">
+        <span class="r1"><span class="gchev${isClosed ? ' closed' : ''}">${icon('down', 16)}</span><b>${esc(parent.name)}</b><span class="amt-red num">${money(pSpent)}</span></span>
+        ${pLimit ? `<span class="bline">${pctChip(pSpent / pLimit)}<span class="num">${leftText(pSpent, pLimit)}</span></span>${paceBar(pSpent / pLimit, pace, stateOf(pSpent / pLimit, pace))}` : ''}
+      </button>`;
+    if (!isClosed) {
+      html += `<div class="bkids">`;
+      for (const c of shownKids) {
+        const b = byCat.get(c.id);
+        const v = spent.get(c.id) || 0;
+        if (b) {
+          html += `<button type="button" class="bkid" data-act="edit" data-cat="${c.id}">
+            <span class="r1">${catIconBadge(c.id, 34)}<span class="nm">${esc(c.name)}</span><span class="amt-red num">${money(v)}</span></span>
+            <span class="bline">${pctChip(v / b.limit)}<span class="num">${leftText(v, b.limit)}</span></span>${paceBar(v / b.limit, pace, stateOf(v / b.limit, pace), { label: false })}
+          </button>`;
+        } else {
+          const sub = pLimit ? `${pctText(v / pLimit)} of the group's budget` : 'No budget · tap to set one';
+          html += `<button type="button" class="bkid" data-act="edit" data-cat="${c.id}">
+            <span class="r1">${catIconBadge(c.id, 34)}<span class="nm2"><span class="nm">${esc(c.name)}</span><span class="sub">${sub}</span></span><span class="amt-red num">${money(v)}</span></span>
+          </button>`;
+        }
+      }
+      const foot = own ? `${esc(parent.name)} budget: ${money(own.limit)} a month` : `Set one budget for all of ${esc(parent.name)}`;
+      html += `<button type="button" class="bkid foot" data-act="edit" data-cat="${parent.id}"><span class="r1"><span>${foot}</span>${icon(own ? 'edit' : 'plus', 16)}</span></button>`;
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+  if (loose.length) {
+    const sum = loose.reduce((s, x) => s + x.pSpent, 0);
+    html += `<div class="bgroup"><div class="bnohead"><b>No budget set</b><span class="amt-red num">${money(sum)}</span></div><p class="muted small">Spending in these groups still counts in the total above. Tap one to give it a budget.</p><div class="bkids">${loose
+      .map(({ parent, pSpent }) => `<button type="button" class="bkid" data-act="edit" data-cat="${parent.id}">
+        <span class="r1">${catIconBadge(parent.id, 34)}<span class="nm2"><span class="nm">${esc(parent.name)}</span><span class="sub">${pctText(total ? pSpent / total : 0)} of the month's spending</span></span><span class="amt-red num">${money(pSpent)}</span></span>
+      </button>`)
+      .join('')}</div></div>`;
+  }
+  html += `<label class="field card" style="margin-top:18px;padding:12px" for="b-all"><span class="v"><span>Show every category</span></span><span class="switch"><input type="checkbox" id="b-all" ${showAll ? 'checked' : ''}><span></span></span></label>`;
   return html;
 }
 
-async function addBudget(categoryId) {
-  if (categoryId === undefined) {
-    const id = await pickCategory({ kind: 'expense', allowParent: true, title: 'Budget for which category?' });
-    if (!id) return;
-    categoryId = id;
+function mount(el) {
+  el.querySelector('#b-all')?.addEventListener('change', (e) => { showAll = e.target.checked; app.refresh(); });
+}
+
+function setLimit(categoryId, current) {
+  keypad({
+    title: 'Monthly budget',
+    value: current ? current.amount : 0,
+    onDone: (v) => {
+      if (!(v > 0)) return;
+      if (current) st.save('budgets', { ...current, amount: v });
+      else st.save('budgets', { categoryId: categoryId || null, amount: v }).then(() => toast('Budget set'));
+    },
+  });
+}
+
+async function editFor(categoryId) {
+  const bud = st.S.budgets.find((x) => !x.deleted && (x.categoryId || null) === (categoryId || null));
+  if (!bud) return setLimit(categoryId, null);
+  const v = await pickFrom(st.catLabel(categoryId, true), [{ value: 'amount', label: 'Change the monthly budget', sub: money(bud.amount) }, { value: 'delete', label: 'Remove this budget' }]);
+  if (v === 'amount') setLimit(categoryId, bud);
+  if (v === 'delete') {
+    await st.remove('budgets', bud.id);
+    toast('Budget removed', { label: 'Undo', run: () => st.save('budgets', { ...bud, deleted: false }) });
   }
-  if (st.S.budgets.some((b) => !b.deleted && (b.categoryId || null) === (categoryId || null))) { toast('That already has a budget. Tap it to change the amount.'); return; }
-  keypad({ title: 'Monthly limit', value: 0, onDone: (v) => { if (v > 0) st.save('budgets', { categoryId: categoryId || null, amount: v }).then(() => toast('Budget added')); } });
 }
 
 export default {
   render,
-  parent: '#more',
+  mount,
+  appbar: () => `<button type="button" class="iconbtn flat" data-act="add" aria-label="Add a budget">${icon('plus', 20)}</button>`,
   actions: {
     prev: () => { p = shiftPeriod(p, -1, opts()); app.refresh(); },
     next: () => { p = shiftPeriod(p, 1, opts()); app.refresh(); },
     period: () => { p = periodFor('month', app.today, opts()); app.refresh(); },
-    add: () => addBudget(),
-    addOverall: () => addBudget(null),
-    edit: async (b) => {
-      const bud = st.S.budgets.find((x) => x.id === b.dataset.id);
-      const v = await pickFrom('This budget', [{ value: 'amount', label: 'Change the monthly limit', sub: money(bud.amount) }, { value: 'delete', label: 'Remove this budget' }]);
-      if (v === 'amount') keypad({ title: 'Monthly limit', value: bud.amount, onDone: (x) => x > 0 && st.save('budgets', { ...bud, amount: x }) });
-      if (v === 'delete') {
-        await st.remove('budgets', bud.id);
-        toast('Budget removed', { label: 'Undo', run: () => st.save('budgets', { ...bud, deleted: false }) });
+    toggle: (b) => { const id = b.dataset.id; if (closed.has(id)) closed.delete(id); else closed.add(id); app.refresh(); },
+    edit: (b) => editFor(b.dataset.cat),
+    add: async () => {
+      const v = await pickFrom('Budget for', [{ value: '__all', label: 'All spending', sub: 'One number for the whole month' }, { value: '__cat', label: 'One category or group' }]);
+      if (v === '__all') return editFor(null);
+      if (v === '__cat') {
+        const id = await pickCategory({ kind: 'expense', allowParent: true, title: 'Budget for which category?' });
+        if (id) editFor(id);
       }
     },
   },
 };
-
-export { openSheet };

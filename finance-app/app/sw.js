@@ -2,17 +2,18 @@
 // shared to Belanja from other apps (a bank SMS, a receipt photo).
 // Change VERSION whenever the app's files change, so phones pick up the new copy.
 
-const VERSION = 'belanja-1.2.0';
+const VERSION = 'belanja-1.3.0';
 const FONTS = 'belanja-fonts';
 const STORES = ['accounts', 'categories', 'transactions', 'budgets', 'recurring', 'inbox', 'memory', 'attachments', 'kv', 'outbox', 'shares'];
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './icons/icon.svg', './icons/icon-192.png',
   './js/main.js', './js/app.js', './js/util.js', './js/calc.js', './js/csv.js', './js/smart.js', './js/seed.js', './js/db.js',
-  './js/store.js', './js/cloud.js', './js/capture.js', './js/ui.js', './js/charts.js', './js/icons.js',
+  './js/store.js', './js/cloud.js', './js/capture.js', './js/ui.js', './js/charts.js', './js/icons.js', './js/bluecoins.js',
   './js/views/parts.js', './js/views/home.js', './js/views/history.js', './js/views/edit.js', './js/views/inbox.js',
   './js/views/more.js', './js/views/accounts.js', './js/views/account.js', './js/views/reports.js', './js/views/budgets.js',
   './js/views/calendar.js', './js/views/bills.js', './js/views/bill.js', './js/views/categories.js', './js/views/prefs.js',
-  './js/views/data.js', './js/views/receipt.js', './js/views/welcome.js',
+  './js/views/data.js', './js/views/receipt.js', './js/views/welcome.js', './js/views/earnings.js', './js/views/items.js',
+  './js/views/balance.js',
 ];
 
 self.addEventListener('install', (e) => {

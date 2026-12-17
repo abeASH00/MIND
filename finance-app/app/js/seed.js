@@ -88,9 +88,9 @@ export function makeSample(today, cats, accs, now = Date.now()) {
     if (day === 9) add(d, 'e', amt(18, 32, 10), 'util.water', 'RHB Bank', 'Air Selangor', { time: '20:20' });
     if (day === 28) add(d, 'e', 15000, 'debt.ptptn', 'Affin Bank', 'PTPTN', { time: '11:00' });
     if (day === 3 || day === 12 || day === 24) add(d, 't', 20000, null, 'RHB Bank', 'TnG reload', { to: 'TnG' });
-    if (day === 12 || day === 26) add(d, 't', 20000, null, 'RHB Bank', 'Cash withdrawal', { to: 'Wallet' });
+    if (day === 12 || day === 26) add(d, 't', 30000, null, 'RHB Bank', 'Cash withdrawal', { to: 'Wallet' });
     if (day === 15) add(d, 't', amt(200, 400, 1000), null, 'CIMB Petronas Visa-i', 'SETEL top-up', { to: 'SETEL' });
-    if (day === 20) add(d, 't', 80000, null, 'RHB Bank', 'Card payment', { to: 'CIMB Petronas Visa-i' });
+    if (day === 20) add(d, 't', 65000, null, 'RHB Bank', 'Card payment', { to: 'CIMB Petronas Visa-i' });
   }
   const openings = { 'RHB Bank': 520000, 'CIMB Bank': 180000, 'CIMB Petronas Visa-i': -42000, 'Affin Bank': 150000, TnG: 6000, SETEL: 4000, Wallet: 15000 };
   const budgets = [

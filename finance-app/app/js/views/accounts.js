@@ -38,6 +38,6 @@ export default {
     if (!all.length) html += `<div class="empty">No accounts yet. Tap + to add one.</div>`;
     return html;
   },
-  parent: '#more',
+  parent: '#home',
   actions: { add: () => editAccount(null) },
 };

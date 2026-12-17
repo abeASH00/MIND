@@ -3,7 +3,7 @@
 import * as st from '../store.js';
 import { esc, initials } from '../util.js';
 import { icon } from '../icons.js';
-import { openSheet, pickCategory, toast, confirmBox, badge } from '../ui.js';
+import { openSheet, pickCategory, toast, confirmBox, badge, catIconBadge } from '../ui.js';
 import { app } from '../app.js';
 
 let kind = 'expense';
@@ -21,7 +21,7 @@ function render() {
   if (kind === 'shops') return html + shops();
   for (const p of ps) {
     const kids = st.children(p.id);
-    html += `<div class="list" style="margin-bottom:10px"><button type="button" class="row" data-act="edit" data-id="${p.id}">${badge(initials(p.name), p.color || 'c0')}<div class="meta"><div class="t">${esc(p.name)}</div><div class="s">${kids.length} inside</div></div>${icon('edit', 16)}</button>
+    html += `<div class="list" style="margin-bottom:10px"><button type="button" class="row" data-act="edit" data-id="${p.id}">${catIconBadge(p.id)}<div class="meta"><div class="t">${esc(p.name)}</div><div class="s">${kids.length} inside</div></div>${icon('edit', 16)}</button>
       ${kids.map((c) => `<button type="button" class="row" data-act="edit" data-id="${c.id}" style="padding-left:30px"><span class="dot" style="--b:var(--${esc(p.color || 'c0')})"></span><div class="meta"><div class="t">${esc(c.name)}</div></div><span class="small muted">${uses(c.id) || ''}</span></button>`).join('')}
       <button type="button" class="more-btn" data-act="addChild" data-id="${p.id}">Add a category to ${esc(p.name)}</button></div>`;
   }
@@ -102,7 +102,7 @@ async function remove(c) {
 
 export default {
   render,
-  parent: '#more',
+  parent: '#home',
   actions: {
     kind: (b) => { kind = b.dataset.v; app.refresh(); },
     forget: async (b) => {

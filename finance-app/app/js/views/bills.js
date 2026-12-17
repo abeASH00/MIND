@@ -4,7 +4,7 @@ import * as st from '../store.js';
 import { esc, money, dayLabel, initials } from '../util.js';
 import { dueDates, nextDates, freqLabel } from '../calc.js';
 import { icon } from '../icons.js';
-import { toast, badge } from '../ui.js';
+import { toast, badge, catIconBadge } from '../ui.js';
 import { app } from '../app.js';
 
 const rules = () => st.S.recurring.filter((r) => !r.deleted);
@@ -13,7 +13,7 @@ function tBadge(r) {
   const t = r.template;
   if (t.type === 't') return `<span class="badge xf">${icon('swap', 18)}</span>`;
   const c = st.idx().cat.get(t.categoryId);
-  return badge(initials(c ? c.name : t.title || '?'), st.catColor(t.categoryId));
+  return c ? catIconBadge(c.id) : badge(initials(t.title || '?'), 'c0');
 }
 
 function render() {
@@ -22,10 +22,9 @@ function render() {
   const coming = [];
   for (const r of all) for (const d of nextDates(r, app.today, 30, 3)) coming.push({ r, d });
   coming.sort((a, b) => (a.d < b.d ? -1 : 1));
-  let html = `<header class="top"><button type="button" class="iconbtn" data-act="back" aria-label="Back">${icon('back')}</button><div class="top-t"><h1>Bills & repeats</h1></div>
-    <div class="top-r"><a class="iconbtn" href="#bill-new" aria-label="Add a repeating transaction">${icon('plus', 20)}</a></div></header>`;
+  let html = '';
   if (due.length) {
-    html += `<h2 class="sec">Due now</h2><div class="list">${due
+    html += `<h2 class="sec" style="margin-top:4px">Due now</h2><div class="list">${due
       .map(({ r, dates }) => `<div class="row">${tBadge(r)}<div class="meta"><div class="t">${esc(r.template.title || 'Bill')}</div><div class="s">Due ${esc(dayLabel(dates[0], app.today))}${dates.length > 1 ? ` · ${dates.length - 1} more after this` : ''}</div></div>
         <div style="display:flex;gap:6px;align-items:center"><span class="num" style="font-weight:600">${money(r.template.amount)}</span><button type="button" class="btn ghost" data-act="skip" data-id="${r.id}" data-d="${dates[0]}">Skip</button><button type="button" class="btn primary" data-act="addDue" data-id="${r.id}" data-d="${dates[0]}">Add</button></div></div>`)
       .join('')}</div>`;
@@ -46,7 +45,7 @@ function render() {
 
 export default {
   render,
-  parent: '#more',
+  appbar: () => `<a class="iconbtn flat" href="#bill-new" aria-label="Add a repeating transaction">${icon('plus', 20)}</a>`,
   actions: {
     addDue: async (b) => {
       const r = st.S.recurring.find((x) => x.id === b.dataset.id);

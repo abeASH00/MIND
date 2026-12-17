@@ -4,7 +4,7 @@
 import * as st from '../store.js';
 import { esc, money, nowHM, uid, curSymbol, addDays } from '../util.js';
 import { icon } from '../icons.js';
-import { keypad, pickCategory, pickAccount, pickFrom, openSheet, closeSheet, confirmBox, toast, badge, shrinkImage } from '../ui.js';
+import { keypad, pickCategory, pickAccount, pickFrom, openSheet, closeSheet, confirmBox, toast, badge, catIconBadge, shrinkImage } from '../ui.js';
 import { app, back, baseCur, go } from '../app.js';
 import { initials } from '../util.js';
 
@@ -67,7 +67,7 @@ function catField() {
   if (d.splits) return '';
   const c = st.idx().cat.get(d.categoryId);
   return `<button type="button" class="field" data-act="cat"><span class="k">Category</span>
-    <span class="v ${c ? '' : 'placeholder'}">${c ? `${badge(initials(c.name), st.catColor(c.id), 24)}<span>${esc(st.catLabel(c.id, true))}</span>` : '<span>Choose a category</span>'}</span><span class="chev">${icon('next', 16)}</span></button>`;
+    <span class="v ${c ? '' : 'placeholder'}">${c ? `${catIconBadge(c.id, 26)}<span>${esc(st.catLabel(c.id, true))}</span>` : '<span>Choose a category</span>'}</span><span class="chev">${icon('next', 16)}</span></button>`;
 }
 
 function accField(act, label, id) {
@@ -142,7 +142,7 @@ function showSuggestions(el) {
     sugs.push(t);
     if (sugs.length >= 5) break;
   }
-  box.innerHTML = sugs.length ? `<div class="suggest">${sugs.map((t, i) => `<button type="button" data-act="useSug" data-i="${i}">${badge(initials(st.catLabel(t.categoryId)), st.catColor(t.categoryId), 28)}<span class="meta"><span>${esc(t.title)}</span><div class="s">${esc(t.type === 't' ? 'Transfer' : st.catLabel(t.categoryId))} · ${esc(st.accName(t.accountId))}</div></span><span class="num muted">${money(t.amount)}</span></button>`).join('')}</div>` : '';
+  box.innerHTML = sugs.length ? `<div class="suggest">${sugs.map((t, i) => `<button type="button" data-act="useSug" data-i="${i}">${catIconBadge(t.categoryId, 28)}<span class="meta"><span>${esc(t.title)}</span><div class="s">${esc(t.type === 't' ? 'Transfer' : st.catLabel(t.categoryId))} · ${esc(st.accName(t.accountId))}</div></span><span class="num muted">${money(t.amount)}</span></button>`).join('')}</div>` : '';
 }
 
 function mount(el) {

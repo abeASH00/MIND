@@ -30,9 +30,12 @@ Work window: 3:30am to 7:00am Malaysia time. Commit and push after every finishe
   Spending is shown as a tall segmented bar (top 5 + Other) plus ranked bars, not a pie.
   Hairline grid, bars ≤24px thick with 4px rounded ends, 2px lines, tooltips on hover and tap.
 - Routes are hash-based (`#home`, `#history`, `#add`, `#tx-<id>`, `#inbox`, `#more`, `#accounts`,
-  `#account-<id>`, `#reports`, `#budgets`, `#calendar`, `#bills`, `#categories`, `#prefs`, `#data`, `#receipt`).
-  Never use `#settings`: claude.ai reserves it.
-- Bottom tabs: Home, History, +, Inbox, More.
+  `#account-<id>`, `#reports`, `#budgets`, `#calendar`, `#bills`, `#categories`, `#prefs`, `#data`, `#receipt`,
+  `#earnings`, `#items`, `#balance`). Never use `#settings`: claude.ai reserves it.
+- Navigation (since 1.3.0, laid out like Bluecoins at the user's request, but Belanja's own colours/icons/name):
+  top bar (☰ menu, title, page actions) + swipeable tabs Main, Inbox, Transactions, Reminders, Budget,
+  Net Earnings, Items, Balance Sheet; round + button (and a small camera button) bottom right;
+  ☰ drawer: Accounts, Calendar, Reports, Categories, Scan a receipt, Import & export, Settings.
 - Default accounts (from the user's Bluecoins): RHB Bank (bank), CIMB Bank (bank),
   CIMB Petronas Visa-i (credit), Affin Bank (bank), TnG (e-wallet), SETEL (e-wallet), Wallet (cash).
 
@@ -73,6 +76,22 @@ Everything in the original plan is built, tested and pushed:
 - Refunds: expenses with negative amounts (Refund tag in lists, Refund switch in the form). Income negative = "Taken back".
 - `tests/bluecoins.test.mjs` builds a made-up backup with sql.js. 48 tests pass.
 - Verified privately with the user's real backup: every account balance matches Bluecoins.
+
+## 1.3.0 (17 Dec 2026): Bluecoins-style layout
+- The user sent two Bluecoins screenshots and asked for the same look. Shell in `index.html` (`#topbar`, `#tabstrip`,
+  `#fabs`, `#drawer`); `main.js` shows the bar only on tab pages, swipes left/right between tabs, closes the drawer on Escape.
+- Main (`home.js`) is cards: this month, insights, Daily summary (7 days, value labels, 7/30-day averages),
+  Budget summary (donut of top 3 + Others with % in the legend, Actual vs Budget, bar with Today marker), mini calendar,
+  accounts, recent.
+- Budget (`budgets.js`): EXPENSE total, % chip, "RMx left from RMy", bars with a Today marker (overspent part red at the end);
+  groups open/close; categories without their own budget show their share of the group's budget;
+  groups with no budget at all sit in one "No budget set" card; "Show every category" switch.
+- New pages: Net Earnings (`earnings.js`, average counts only months since records start), Items (`items.js`, totals per
+  title, tap to see them in Transactions), Balance Sheet (`balance.js`, have/owe at the start and end of the month).
+- Round category pictures: `categoryIcon(name, parent)` in `icons.js`, `catIconBadge` in `ui.js`. Spending amounts in red.
+- `pctText` in `util.js` ("under 1%" instead of 0%). Example data: card now owes money, wallet stays positive.
+- sw.js: added the three new pages AND `js/bluecoins.js` to the offline list (it was missing in 1.2.0, which could stop the
+  app opening offline after an update). Offline reload tested.
 
 ## Ideas for next (ask the user first)
 - Real-world check once the user deploys: MacroDroid message formats from their actual bank apps

@@ -4,7 +4,7 @@ import * as st from '../store.js';
 import { esc, money, addDays, initials } from '../util.js';
 import { freqLabel } from '../calc.js';
 import { icon } from '../icons.js';
-import { keypad, pickCategory, pickAccount, toast, confirmBox, badge } from '../ui.js';
+import { keypad, pickCategory, pickAccount, toast, confirmBox, badge, catIconBadge } from '../ui.js';
 import { app, back } from '../app.js';
 
 let r = null;
@@ -34,7 +34,7 @@ function render(arg) {
     <button type="button" class="amount-btn" data-act="amount"><div class="v num"><small>RM</small>${(t.amount / 100).toFixed(2)}</div><div class="h">Tap to change</div></button>
     <div class="fields">
       <label class="field" for="b-title"><span class="k">Name</span><input id="b-title" value="${esc(t.title)}" placeholder="e.g. Unifi, Rent, PTPTN" autocomplete="off"></label>
-      ${t.type !== 't' ? `<button type="button" class="field" data-act="cat"><span class="k">Category</span><span class="v ${c ? '' : 'placeholder'}">${c ? badge(initials(c.name), st.catColor(c.id), 24) : ''}<span>${c ? esc(st.catLabel(c.id, true)) : 'Choose a category'}</span></span><span class="chev">${icon('next', 16)}</span></button>` : ''}
+      ${t.type !== 't' ? `<button type="button" class="field" data-act="cat"><span class="k">Category</span><span class="v ${c ? '' : 'placeholder'}">${c ? catIconBadge(c.id, 26) : ''}<span>${c ? esc(st.catLabel(c.id, true)) : 'Choose a category'}</span></span><span class="chev">${icon('next', 16)}</span></button>` : ''}
       <button type="button" class="field" data-act="acc"><span class="k">${t.type === 't' ? 'From' : 'Account'}</span><span class="v"><span>${acc(t.accountId, 'Choose an account')}</span></span><span class="chev">${icon('next', 16)}</span></button>
       ${t.type === 't' ? `<button type="button" class="field" data-act="to"><span class="k">To</span><span class="v"><span>${acc(t.toAccountId, 'Choose an account')}</span></span><span class="chev">${icon('next', 16)}</span></button>` : ''}
       <div class="field"><span class="k">Repeats</span><select id="b-freq" aria-label="How often">${['daily', 'weekly', 'monthly', 'yearly'].map((f) => `<option value="${f}" ${r.freq === f ? 'selected' : ''}>${{ daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' }[f]}</option>`).join('')}</select>

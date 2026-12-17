@@ -106,7 +106,7 @@ function render() {
 
 export default {
   render,
-  parent: '#more',
+  parent: '#home',
   actions: {
     tab: (b) => { tab = b.dataset.v; app.refresh(); },
     months: (b) => { months = Number(b.dataset.v); app.refresh(); },

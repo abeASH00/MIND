@@ -9,7 +9,7 @@ import { app, setPin } from '../app.js';
 import * as capture from '../capture.js';
 import * as cloud from '../cloud.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 let healthMsg = '';
 
 function sw(id, on, label, sub = '') {
@@ -100,7 +100,7 @@ function pinSheet() {
 export default {
   render,
   mount,
-  parent: '#more',
+  parent: '#home',
   actions: {
     theme: (b) => st.setSettings({ theme: b.dataset.v }),
     defAcc: async () => {

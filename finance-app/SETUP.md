@@ -61,11 +61,11 @@ The easiest way is your **Bluecoins backup file**. It holds everything: accounts
 Belanja only reads the backup and never changes it. Importing a newer backup later only adds what's new, so you can keep using Bluecoins for a while during the switch.
 A Bluecoins CSV export (**Settings › Data › Export**) also works if you prefer.
 
-Made a mistake? **More › Import & export › Undo that import** takes it all back out.
+Made a mistake? **☰ menu › Import & export › Undo that import** takes it all back out.
 
 ## 5. Connect the app to your server (1 minute)
 
-In Belanja: **More › Settings › Automatic capture**
+In Belanja: **☰ menu › Settings › Automatic capture** (☰ is the three lines at the top left)
 
 - **Server:** leave empty (the app already runs on it).
 - **App key:** your `APP_KEY`.
@@ -115,7 +115,7 @@ This keeps a copy of everything in your own Google Firebase. You can then use Be
 
    These rules mean only you, signed in with your Google account, can read or write your data.
 6. Tap **Project settings** (the gear) **› Your apps › Web (</>)**. Register an app called Belanja and copy the `firebaseConfig` block.
-7. In Belanja: **More › Settings › Cloud backup**. Paste the block, tap **Save**, then **Sign in with Google**.
+7. In Belanja: **☰ menu › Settings › Cloud backup**. Paste the block, tap **Save**, then **Sign in with Google**.
 
 Receipt photos stay on your phone and aren't uploaded.
 

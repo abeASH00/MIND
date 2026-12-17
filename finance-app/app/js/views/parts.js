@@ -26,7 +26,7 @@ export function txRow(t, { balance } = {}) {
   const a = st.idx().acc.get(t.accountId);
   // A negative expense is money back (a refund); a negative income was taken back out.
   const back = t.type !== 't' && t.amount < 0;
-  const cls = t.type === 't' ? 'xf' : (t.type === 'i') !== back ? 'inc' : '';
+  const cls = t.type === 't' ? 'xf' : (t.type === 'i') !== back ? 'inc' : 'exp';
   const sign = t.type === 't' ? '' : (t.type === 'i') !== back ? '+' : '−';
   const tags = [];
   if (t.status === 'pending') tags.push('<span class="tg pend">Pending</span>');

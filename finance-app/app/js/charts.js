@@ -25,13 +25,14 @@ const legend = (series, kind = 'rect') =>
 
 /* Grouped columns, e.g. income and expense per month.
    series: [{ name, color: 'inc'|'exp'|'c1'.., values: [sen] }], labels: short x labels, titles: tooltip titles */
-export function columns({ labels, titles = labels, series, height = 190, label = 'Chart' }) {
+// valueLabels: print each bar's amount above it (used for the 7-day summary).
+export function columns({ labels, titles = labels, series, height = 190, label = 'Chart', valueLabels = false }) {
   const id = 'ch' + ++seq;
   const W = 360;
   const H = height;
   const L = 46;
   const R = 6;
-  const Tp = 10;
+  const Tp = valueLabels ? 22 : 10;
   const B = 24;
   const pw = W - L - R;
   const ph = H - Tp - B;
@@ -52,6 +53,7 @@ export function columns({ labels, titles = labels, series, height = 190, label =
     series.forEach((s, j) => {
       const v = s.values[i] || 0;
       if (v > 0) g += `<path class="mark" d="${barPath(x0 + j * (bw + 2), y(v), bw, Tp + ph - y(v), 4)}" style="fill:var(--${s.color})"/>`;
+      if (v > 0 && valueLabels) g += `<text class="vlab" x="${x0 + j * (bw + 2) + bw / 2}" y="${y(v) - 5}" text-anchor="middle">${esc(moneyShort(v))}</text>`;
     });
     if (n <= 12 || i % Math.ceil(n / 12) === 0) g += `<text class="tick" x="${L + i * slot + slot / 2}" y="${H - 7}" text-anchor="middle">${esc(lab)}</text>`;
   });
@@ -110,6 +112,53 @@ export function segBar(parts, total) {
     .join('');
   const lg = `<div class="legend">${shown.map((p) => `<span class="lg"><i class="lg-rect" style="--b:var(--${p.color})"></i>${esc(p.name)}</span>`).join('')}</div>`;
   return `<div class="segbar" role="img" aria-label="Share of total">${blocks}</div>${lg}`;
+}
+
+/* A ring split into parts (used for the budget summary on Main). parts: [{ name, value, color }].
+   Each part's share is printed on it when there's room, and named in the legend beside it. */
+export function donut(parts, { size = 150 } = {}) {
+  const shown = parts.filter((p) => p.value > 0);
+  const total = shown.reduce((s, p) => s + p.value, 0);
+  if (!total) return '';
+  const c = size / 2;
+  const R = c - 2;
+  const r = R * 0.56;
+  const pt = (rad, a) => `${(c + rad * Math.cos(a)).toFixed(2)},${(c + rad * Math.sin(a)).toFixed(2)}`;
+  let a0 = -Math.PI / 2;
+  let g = '';
+  for (const p of shown) {
+    const share = p.value / total;
+    const a1 = a0 + share * Math.PI * 2;
+    const big = share > 0.5 ? 1 : 0;
+    const label = `${p.name}: ${money(p.value)} (${Math.round(share * 100)}%)`;
+    const d = share > 0.9999
+      ? `M${pt(R, -Math.PI / 2)}A${R},${R} 0 1 1 ${pt(R, Math.PI / 2)}A${R},${R} 0 1 1 ${pt(R, -Math.PI / 2)}ZM${pt(r, -Math.PI / 2)}A${r},${r} 0 1 0 ${pt(r, Math.PI / 2)}A${r},${r} 0 1 0 ${pt(r, -Math.PI / 2)}Z`
+      : `M${pt(R, a0)}A${R},${R} 0 ${big} 1 ${pt(R, a1)}L${pt(r, a1)}A${r},${r} 0 ${big} 0 ${pt(r, a0)}Z`;
+    g += `<path class="slice" d="${d}" style="fill:var(--${p.color})" fill-rule="evenodd" tabindex="0" aria-label="${esc(label)}"><title>${esc(label)}</title></path>`;
+    if (share >= 0.08) {
+      const mid = (a0 + a1) / 2;
+      g += `<text class="slab${p.color === 'c4' ? ' dark' : ''}" x="${(c + ((R + r) / 2) * Math.cos(mid)).toFixed(1)}" y="${(c + ((R + r) / 2) * Math.sin(mid) + 4).toFixed(1)}" text-anchor="middle">${Math.round(share * 100)}%</text>`;
+    }
+    a0 = a1;
+  }
+  // The legend names each colour and repeats its share, so nobody has to match colours to read it.
+  const lg = `<div class="legend col">${shown.map((p) => `<span class="lg"><i class="lg-rect" style="--b:var(--${p.color})"></i>${esc(p.name)} <b class="num">${Math.round((p.value / total) * 100)}%</b></span>`).join('')}</div>`;
+  return `<div class="donut"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="Spending by category">${g}</svg>${lg}</div>`;
+}
+
+/* A budget bar with today's marker: the light part shows how far through the period today is,
+   the solid part how much of the budget is used. Over budget, the overspent share shows in red. */
+export function paceBar(pct, pace, state = 'ok', { label = true } = {}) {
+  const used = Math.max(0, pct);
+  const over = used > 1;
+  const fill = Math.min(1, used) * 100;
+  const overW = over ? Math.min(1, (used - 1) / used) * 100 : 0;
+  const showPace = pace != null && pace > 0 && pace < 1;
+  const withLabel = showPace && label;
+  return `<div class="pbar ${state}${withLabel ? ' has-pace' : ''}" role="img" aria-label="${Math.round(used * 100)}% used${showPace ? `, ${Math.round(pace * 100)}% of the month gone` : ''}">
+    <div class="pbar-track">${showPace ? `<i class="pbar-pace" style="width:${(pace * 100).toFixed(1)}%"></i>` : ''}<i class="pbar-fill" style="width:${fill.toFixed(1)}%"></i>${over ? `<i class="pbar-over" style="width:${overW.toFixed(1)}%"></i>` : ''}</div>
+    ${showPace ? `<span class="pbar-mark" style="left:${(pace * 100).toFixed(1)}%"></span>` : ''}${withLabel ? `<span class="pbar-today" style="left:${(pace * 100).toFixed(1)}%">Today</span>` : ''}
+  </div>`;
 }
 
 // A budget meter: the fill shows how much is used; the colour shows how it's going.

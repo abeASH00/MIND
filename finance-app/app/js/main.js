@@ -24,9 +24,13 @@ import prefs from './views/prefs.js';
 import data from './views/data.js';
 import receipt from './views/receipt.js';
 import welcome from './views/welcome.js';
+import earnings from './views/earnings.js';
+import items from './views/items.js';
+import balance from './views/balance.js';
 
-const VIEWS = { home, history, add: edit, tx: edit, inbox, more, accounts, account, reports, budgets, calendar, bills, bill, categories, prefs, data, receipt, welcome };
-const TAB = { home: 'home', history: 'history', tx: 'history', inbox: 'inbox', add: 'add' };
+const VIEWS = { home, history, add: edit, tx: edit, inbox, more, accounts, account, reports, budgets, calendar, bills, bill, categories, prefs, data, receipt, welcome, earnings, items, balance };
+// The sections in the tab strip, in order. Swiping left or right moves between them.
+const TABS = ['home', 'inbox', 'history', 'bills', 'budgets', 'earnings', 'items', 'balance'];
 
 let current = null;
 let currentKey = '';
@@ -64,19 +68,68 @@ function render(fromData = false) {
     el.innerHTML = `<div class="empty">Something went wrong showing this screen.<br><a href="#home">Go to Home</a></div>`;
   }
   window.scrollTo(0, key === currentKey ? y : 0);
+  const moved = key !== currentKey;
   currentKey = key;
-  tabs(name);
+  tabs(name, moved);
 }
 
-function tabs(name) {
-  const t = TAB[name] || 'more';
-  document.querySelectorAll('nav.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === t));
+// Shows the top bar, tabs and round buttons on the main sections; detail screens have their own header.
+function tabs(name, moved = false) {
+  const isTab = TABS.includes(name);
+  document.getElementById('topbar').hidden = !isTab;
+  document.getElementById('fabs').hidden = !isTab;
+  document.body.classList.toggle('with-tabs', isTab);
+  document.getElementById('appbar-actions').innerHTML = isTab && current && current.appbar ? current.appbar() : '';
+  const strip = document.getElementById('tabstrip');
+  strip.querySelectorAll('a').forEach((a) => {
+    const on = a.dataset.tab === name;
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+    if (on && moved) a.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
   const n = capture.inboxCount();
   const c = document.getElementById('inbox-cnt');
   c.hidden = !n;
   c.textContent = n > 99 ? '99+' : String(n);
-  document.querySelector('nav.tabs').hidden = name === 'welcome';
 }
+
+/* ---------------- Menu and swiping ---------------- */
+
+const drawer = document.getElementById('drawer');
+function openDrawer() {
+  document.getElementById('drawer-sub').textContent = app.demo ? 'Demo' : app.trial ? 'Test version' : '';
+  drawer.hidden = false;
+  requestAnimationFrame(() => drawer.classList.add('open'));
+}
+function closeDrawer() {
+  drawer.classList.remove('open');
+  setTimeout(() => { drawer.hidden = true; }, 180);
+}
+document.getElementById('menu-btn').addEventListener('click', openDrawer);
+drawer.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDrawer(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) closeDrawer(); });
+
+let touch = null;
+const view = document.getElementById('view');
+view.addEventListener('touchstart', (e) => {
+  const t = e.touches[0];
+  const busy = e.target.closest('.hscroll, .chart, .tbl-wrap, .seg-ctl, input, textarea, select, .donut, .cal');
+  touch = busy || e.touches.length > 1 ? null : { x: t.clientX, y: t.clientY, at: Date.now() };
+}, { passive: true });
+view.addEventListener('touchend', (e) => {
+  if (!touch) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touch.x;
+  const dy = t.clientY - touch.y;
+  const quick = Date.now() - touch.at < 600;
+  touch = null;
+  const { name } = route();
+  const i = TABS.indexOf(name);
+  if (i < 0 || !quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+  const next = TABS[i + (dx < 0 ? 1 : -1)];
+  if (next) location.hash = '#' + next;
+}, { passive: true });
 
 let queued = false;
 function scheduleRender() {

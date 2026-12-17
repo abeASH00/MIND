@@ -1,13 +1,14 @@
-// Belanja: Home. This month at a glance, what needs a tap, accounts, budgets and recent spending.
+// Belanja: Main. Cards: what needs a tap, this month, the last 7 days, the budget, the calendar, accounts and recent spending.
 
 import * as st from '../store.js';
-import { esc, money, longDate, diffDays, addDays, parseISO } from '../util.js';
+import { esc, money, longDate, diffDays, addDays, parseISO, weekday, DOW } from '../util.js';
 import { periodFor, periodLabel, totals, balances, netWorth, budgetProgress, childMap, dueDates, nextDates, byCategory, shiftPeriod, sortTx, toBase } from '../calc.js';
 import { icon } from '../icons.js';
-import { meter } from '../charts.js';
+import { columns, donut, paceBar } from '../charts.js';
 import { app, opts, baseCur } from '../app.js';
 import { inboxCount } from '../capture.js';
 import { dayGroups } from './parts.js';
+import { monthGrid } from './calendar.js';
 
 function insights(p, txs, accMap, catMap, overall) {
   const out = [];
@@ -37,6 +38,22 @@ function insights(p, txs, accMap, catMap, overall) {
   return out.slice(0, 2);
 }
 
+// The month's total budget: one for everything if set, else the category budgets added up
+// (a category's own budget is skipped when its group already has one).
+export function budgetTotal(list) {
+  const overall = list.find((b) => !b.budget.categoryId);
+  if (overall) return { limit: overall.limit, spent: overall.spent };
+  const cat = st.idx().cat;
+  const ids = new Set(list.map((b) => b.budget.categoryId));
+  let limit = 0;
+  for (const b of list) {
+    const c = cat.get(b.budget.categoryId);
+    if (c && c.parentId && ids.has(c.parentId)) continue;
+    limit += b.limit;
+  }
+  return { limit, spent: null };
+}
+
 function render() {
   const s = st.S.settings;
   const o = opts();
@@ -47,32 +64,21 @@ function render() {
   const t = totals(inP, accMap, baseCur());
   const kids = childMap(st.S.categories);
   const budgets = st.S.budgets.filter((b) => !b.deleted).map((b) => budgetProgress(b, all, kids, accMap, p, app.today, baseCur()));
-  const overall = budgets.find((b) => !b.budget.categoryId);
+  const bt = budgetTotal(budgets);
+  const elapsed = diffDays(p.start, app.today) + 1;
+  const days = diffDays(p.start, p.end) + 1;
+  const pace = Math.min(1, elapsed / days);
   const accs = st.accounts();
   const bal = balances(st.accounts(true), all);
   const nw = netWorth(st.accounts(true), bal, baseCur());
   const nInbox = inboxCount();
 
   let html = '';
-  if (app.demo && !s.hideDemoNote) html += `<div class="banner"><span>A demo with example data. What you add stays in this browser only.</span><button type="button" data-act="hideNote">Got it</button></div>`;
-  if (app.trial && !s.hideDemoNote) html += `<div class="banner"><span>Test version: everything stays in this browser only. For daily use, install your own copy.</span><button type="button" data-act="hideNote">Got it</button></div>`;
-  html += `<header class="top"><div class="top-t"><h1>Belanja</h1><div class="sub">${esc(longDate(app.today))}</div></div>
-    <div class="top-r"><a class="iconbtn" href="#history" data-act="search" aria-label="Search">${icon('search', 20)}</a></div></header>`;
+  if (app.demo && !s.hideDemoNote) html += `<div class="banner" style="margin-top:0"><span>A demo with example data. What you add stays in this browser only.</span><button type="button" data-act="hideNote">Got it</button></div>`;
+  if (app.trial && !s.hideDemoNote) html += `<div class="banner" style="margin-top:0"><span>Test version: everything stays in this browser only. For daily use, install your own copy.</span><button type="button" data-act="hideNote">Got it</button></div>`;
 
-  const daysLeft = diffDays(app.today, p.end) + 1;
-  html += `<section class="hero"><div class="label">Spent ${p.kind === 'month' && o.monthStart === 1 ? 'in ' + esc(periodLabel(p, o).split(' ')[0]) : 'this month'}</div>
-    <div class="big num"><small>RM</small>${(t.expense / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`;
-  if (overall) {
-    html += `${meter(Math.min(1, overall.pct), 'ok', `${Math.round(overall.pct * 100)}% of budget used`)}
-      <div class="rowx num"><span>${Math.round(overall.pct * 100)}% of ${money(overall.limit)}</span><span>${overall.left >= 0 ? `${money(overall.left)} left · ${daysLeft} day${daysLeft === 1 ? '' : 's'}` : `${money(-overall.left)} over budget`}</span></div>`;
-  } else {
-    html += `<div class="rowx num"><span>Income ${money(t.income)}</span><span>${t.net >= 0 ? 'Left over ' + money(t.net) : 'Short by ' + money(-t.net)}</span></div>`;
-  }
-  html += `</section>`;
-
+  // Things that need a tap.
   if (nInbox) html += `<a class="cta" href="#inbox"><span class="ico">${nInbox}</span><span class="meta"><b>${nInbox} payment${nInbox === 1 ? '' : 's'} to check</b><span>Belanja filled in the details. Tap to confirm.</span></span><span class="chev">${icon('next', 18)}</span></a>`;
-
-  // Bills that need a tap, and ones coming up.
   const rules = st.S.recurring.filter((r) => !r.deleted && r.active !== false);
   const due = rules.filter((r) => r.mode === 'remind' && dueDates(r, app.today).length);
   const soon = rules.filter((r) => r.mode === 'remind' && !due.includes(r) && nextDates(r, app.today, 3, 1).length);
@@ -80,45 +86,70 @@ function render() {
     const names = [...due, ...soon].map((r) => r.template.title || 'Bill').slice(0, 3).join(', ');
     html += `<a class="cta" href="#bills"><span class="ico">${icon('bell', 18)}</span><span class="meta"><b>${due.length ? `${due.length} bill${due.length === 1 ? '' : 's'} due` : 'Bills coming up'}</b><span>${esc(names)}</span></span><span class="chev">${icon('next', 18)}</span></a>`;
   }
-  // Credit cards with a payment date coming up.
   for (const a of accs.filter((x) => x.type === 'credit' && x.dueDay && (bal[x.id] || 0) < 0)) {
     const { y, m } = parseISO(app.today);
     let dueDate = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(28, a.dueDay)).padStart(2, '0')}`;
     if (dueDate < app.today) dueDate = addDays(dueDate, 30);
-    const days = diffDays(app.today, dueDate);
-    if (days <= 7) html += `<a class="cta" href="#account-${a.id}"><span class="ico">${icon('card', 18)}</span><span class="meta"><b>Pay ${esc(a.name)} ${days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}</b><span>Balance ${money(-bal[a.id])}</span></span><span class="chev">${icon('next', 18)}</span></a>`;
+    const left = diffDays(app.today, dueDate);
+    if (left <= 7) html += `<a class="cta" href="#account-${a.id}"><span class="ico">${icon('card', 18)}</span><span class="meta"><b>Pay ${esc(a.name)} ${left === 0 ? 'today' : `in ${left} day${left === 1 ? '' : 's'}`}</b><span>Balance ${money(-bal[a.id])}</span></span><span class="chev">${icon('next', 18)}</span></a>`;
   }
 
-  const tips = insights(p, all, accMap, catMap, overall);
+  // This month.
+  html += `<section class="mcard"><h3><span>${esc(periodLabel(p, o))}</span><a href="#history">Details</a></h3>
+    <div class="bhead"><span class="bt">Spent</span><span class="big num">${money(t.expense)}</span></div>
+    <div class="avg num"><div><span>Income</span><span style="color:var(--pos)">${money(t.income)}</span></div><div><span>Left over</span><span style="${t.net < 0 ? 'color:var(--neg)' : ''}">${money(t.net, { sign: t.net > 0 ? '+' : undefined })}</span></div></div>
+  </section>`;
+
+  const tips = insights(p, all, accMap, catMap, bt.limit ? { limit: bt.limit } : null);
   if (tips.length) html += `<div class="stack" style="margin-top:12px">${tips.map((x) => `<div class="insight">${icon('spark', 16)}<span>${esc(x)}</span></div>`).join('')}</div>`;
 
-  html += `<h2 class="sec">Accounts <a class="link" href="#accounts">All accounts</a></h2><div class="hscroll">
-    <a class="acct" href="#accounts"><div class="n">Net worth</div><div class="v num">${money(nw.net)}</div></a>
-    ${accs.map((a) => `<a class="acct" href="#account-${a.id}"><div class="n">${esc(a.name)}</div><div class="v num" style="${(bal[a.id] || 0) < 0 ? 'color:var(--neg)' : ''}">${money(bal[a.id] || 0, { cur: a.currency || baseCur() })}</div></a>`).join('')}
-  </div>`;
+  // Daily summary: the last 7 days, and averages.
+  const daysBack = (n) => Array.from({ length: n }, (_, i) => addDays(app.today, i - n + 1));
+  const spentOn = new Map();
+  for (const x of all) if (x.type === 'e' && x.date > addDays(app.today, -30) && x.date <= app.today) spentOn.set(x.date, (spentOn.get(x.date) || 0) + toBase(x.amount, accMap.get(x.accountId), baseCur()));
+  const week = daysBack(7);
+  const sumOf = (list) => list.reduce((a, d) => a + (spentOn.get(d) || 0), 0);
+  html += `<section class="mcard"><h3><span>Daily summary</span><a href="#calendar">Calendar</a></h3>
+    ${columns({ labels: week.map((d) => DOW[weekday(d)]), titles: week.map((d) => longDate(d)), label: 'Spending in the last 7 days', valueLabels: true, height: 170, series: [{ name: 'Spent', color: 'exp', values: week.map((d) => Math.max(0, spentOn.get(d) || 0)) }] })}
+    <div class="avg num"><div><span>7-day average</span><span class="amt-red">−${money(Math.round(sumOf(week) / 7))}</span></div><div><span>30-day average</span><span class="amt-red">−${money(Math.round(sumOf(daysBack(30)) / 30))}</span></div></div>
+  </section>`;
 
-  const shownBudgets = budgets.filter((b) => b.budget.categoryId).sort((a, b) => b.pct - a.pct).slice(0, 3);
-  if (shownBudgets.length) {
-    html += `<h2 class="sec">Budgets <a class="link" href="#budgets">All budgets</a></h2><div class="list">${shownBudgets
-      .map((b) => {
-        const c = catMap.get(b.budget.categoryId);
-        return `<a class="budget" href="#budgets" style="color:inherit;text-decoration:none"><div class="top1"><span class="nm"><span class="dot" style="--b:var(--${esc(st.catColor(b.budget.categoryId))})"></span><span>${esc(c ? c.name : 'Category')}</span></span><span class="num">${money(b.spent)} <span class="muted">of ${money(b.limit)}</span></span></div>${meter(b.pct, b.state)}</a>`;
-      })
-      .join('')}</div>`;
+  // Budget summary: where this month's money went, and the month's budget.
+  const cats = byCategory(inP, catMap, accMap, 'expense', baseCur());
+  if (cats.total > 0 || bt.limit) {
+    const top = cats.parents.slice(0, 3).map((x) => ({ name: x.name, value: x.amount, color: x.color || 'c0' }));
+    const rest = cats.parents.slice(3).reduce((a, x) => a + x.amount, 0);
+    if (rest > 0) top.push({ name: 'Others', value: rest, color: 'c0' });
+    const pct = bt.limit ? cats.total / bt.limit : 0;
+    html += `<section class="mcard"><h3><span>Budget summary</span><a href="#budgets">Budget</a></h3>
+      ${cats.total > 0 ? donut(top) : '<p class="muted small" style="margin:0">Nothing spent yet this month.</p>'}
+      <div class="btable num"><div class="th"><span>Category</span><span>Actual</span><span>Budget</span></div>
+        <div class="tr"><span>Expense</span><span class="amt-red">${money(cats.total)}</span><span>${bt.limit ? money(bt.limit) : '—'}</span></div></div>
+      ${bt.limit ? `<div style="margin-top:8px">${paceBar(pct, pace, pct > 1 ? 'over' : pct > pace + 0.15 ? 'near' : 'ok')}</div>` : `<p class="muted small" style="margin:8px 0 0">No budgets yet. Set some in the Budget tab.</p>`}
+    </section>`;
   }
 
+  // Calendar.
+  html += `<section class="mcard"><h3><span>Calendar</span><a href="#calendar">Open</a></h3>${monthGrid(app.today.slice(0, 8) + '01', app.today, { mini: true }).html}</section>`;
+
+  // Accounts.
+  html += `<section class="mcard"><h3><span>Accounts · ${money(nw.net)}</span><a href="#accounts">All</a></h3><div class="list" style="border:0">${accs
+    .slice(0, 8)
+    .map((a) => `<a class="row" href="#account-${a.id}" style="padding:9px 2px"><div class="meta"><div class="t">${esc(a.name)}</div></div><div class="a num ${(bal[a.id] || 0) < 0 ? 'exp' : ''}">${money(bal[a.id] || 0, { cur: a.currency || baseCur() })}</div></a>`)
+    .join('')}</div></section>`;
+
+  // Recent.
   const recent = all.filter((x) => x.date <= app.today).sort(sortTx);
-  html += `<h2 class="sec">Recent <a class="link" href="#history">See all</a></h2>`;
-  html += recent.length ? dayGroups(recent.slice(0, 8)) : `<div class="list"><div class="empty">Nothing yet. Tap + to add your first expense.</div></div>`;
+  html += `<section class="mcard"><h3><span>Recent</span><a href="#history">All</a></h3>${recent.length ? dayGroups(recent.slice(0, 6)) : `<div class="empty">Nothing yet. Tap + to add your first expense.</div>`}</section>`;
   return html;
 }
 
 export default {
   render,
+  appbar: () => `<button type="button" class="iconbtn flat" data-act="search" aria-label="Search">${icon('search', 20)}</button>`,
   actions: {
     hideNote: () => st.setSettings({ hideDemoNote: true }),
     search: () => { app.historyFilter = { search: true }; location.hash = '#history'; },
+    calDay: (b) => { app.calendarDay = b.dataset.d; location.hash = '#calendar'; },
   },
 };
-
-export { toBase };

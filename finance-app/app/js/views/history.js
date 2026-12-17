@@ -46,7 +46,7 @@ function render() {
   if (app.historyFilter) {
     const h = app.historyFilter;
     app.historyFilter = null;
-    if (h.search) { searching = true; q = ''; }
+    if (h.search) { searching = true; q = h.q || ''; }
     if (h.period) p = h.period;
     if (h.categoryIds || h.accountIds || h.labels) {
       f.types.clear(); f.accountIds.clear(); f.categoryIds.clear(); f.labels.clear(); f.status = ''; f.min = f.max = null;
@@ -59,13 +59,12 @@ function render() {
   const list = filtered();
   const t = totals(list, st.idx().acc, baseCur());
   const active = chips();
-  let html = `<header class="top"><div class="top-t"><h1>History</h1><div class="sub">${searching && q ? `${list.length} found` : `${list.length} transaction${list.length === 1 ? '' : 's'}`}</div></div>
-    <div class="top-r"><button type="button" class="iconbtn ${searching ? 'on' : ''}" data-act="toggleSearch" aria-label="Search">${icon('search', 20)}</button>
-    <button type="button" class="iconbtn ${active.length ? 'on' : ''}" data-act="filter" aria-label="Filter">${icon('filter', 20)}</button></div></header>`;
+  let html = '';
   if (searching) html += `<div class="searchbar"><input class="input" id="hist-q" type="search" placeholder="Search titles, notes, categories, amounts" value="${esc(q)}" autocomplete="off"></div>`;
   if (!(searching && q)) html += periodBar(periodLabel(p, opts()));
   if (active.length) html += `<div class="filters">${active.map(([k, v, label]) => `<button type="button" class="chip on" data-act="unfilter" data-k="${k}" data-v="${esc(v)}"><span>${esc(label)}</span>${icon('close', 14)}</button>`).join('')}</div>`;
   html += totalsBox(t);
+  html += `<p class="muted small" style="margin:-4px 2px 8px">${searching && q ? `${list.length} found` : `${list.length} transaction${list.length === 1 ? '' : 's'}`}</p>`;
   html += list.length ? dayGroups(list, { limit, moreAct: 'more' }) : `<div class="list"><div class="empty">${searching && q ? 'Nothing matches that search.' : 'No transactions in this period.'}</div></div>`;
   return html;
 }
@@ -142,6 +141,8 @@ async function editFilter(k) {
 export default {
   render,
   mount,
+  appbar: () => `<button type="button" class="iconbtn flat ${searching ? 'on' : ''}" data-act="toggleSearch" aria-label="Search">${icon('search', 20)}</button>
+    <button type="button" class="iconbtn flat ${chips().length ? 'on' : ''}" data-act="filter" aria-label="Filter">${icon('filter', 20)}</button>`,
   actions: {
     prev: () => { p = shiftPeriod(p, -1, opts()); limit = 150; app.refresh(); },
     next: () => { p = shiftPeriod(p, 1, opts()); limit = 150; app.refresh(); },
