@@ -88,8 +88,17 @@ Updated: 2026-12-10 MYT
   https://claude.ai/artifact/4ACjGssu5pPDQ4PyaBd3nf  (build: `node tools/build-demo.mjs trial` -> dist/trial.html;
   loads sql.js 1.16.0 asm build from jsDelivr; app.trial flag hides server/cloud/export). Demo with example data:
   https://claude.ai/artifact/16JTfHjTjvdRvQnCYcTcV7 (`node tools/build-demo.mjs`).
+- 2026-12-17: user sent two Bluecoins screenshots: "make the app look like these ui". Belanja 1.3.0 = Bluecoins
+  LAYOUT with Belanja's own colours/icons/name (don't copy Bluecoins' design). Top bar (☰ menu, title, page actions)
+  + swipeable tabs: Main, Inbox, Transactions, Reminders, Budget, Net Earnings, Items, Balance Sheet; round + button
+  and small camera button; ☰ drawer holds Accounts, Calendar, Reports, Categories, Scan a receipt, Import & export,
+  Settings (the old "More" tab is gone; SETUP.md now says "☰ menu ›"). Main = cards (month, daily summary, budget
+  donut + Today bar, mini calendar, accounts, recent). Budget = Bluecoins-style bars with a TODAY marker, % chips,
+  "RMx left from RMy", collapsible groups, "No budget set" card. Round category pictures (icons.js categoryIcon).
+  Fixed: sw.js offline list was missing js/bluecoins.js (+ the 3 new pages); offline reload now tested.
+  Both links above republished with 1.3.0. Checked privately with the real backup: no errors.
 - STILL WAITING ON THE USER: deploy via SETUP.md (step 4 now = pick the .fydb backup); then send real
-  notification texts that were read wrong; optional own repo.
+  notification texts that were read wrong; optional own repo; feedback on the new look.
 
 ### Open questions
 1. (answered: replace)
@@ -104,3 +113,6 @@ Updated: 2026-12-10 MYT
 - 2026-11-27: Started the full app (core logic modules done). Resume 3:30am 28 Nov.
 - 2026-11-28: Finished the full app v1.0.0 (all screens, server, setup guide, demo).
 - 2026-12-10: 1.1.0: smarter notification reader (Malay etc.), usual-ones chips, deploy check.
+- 2026-12-10: 1.2.0: Bluecoins backup (.fydb) import; test-drive link.
+- 2026-12-17: 1.3.0: Bluecoins-style layout (top tabs, ☰ menu, + button, budget bars with Today marker,
+  Net Earnings / Items / Balance Sheet pages). Commit e674153.
