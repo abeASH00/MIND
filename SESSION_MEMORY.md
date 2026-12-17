@@ -11,6 +11,30 @@ Newest session on top.
 
 ---
 
+## Session 4 — 2026-12-17 — the original project (upstream) checked
+
+**Asked:** continue the MIND work.
+
+**Did:** checked whether the original project, Casvt/MIND, still has the
+18 bugs. Its latest release is V1.5.4 (3 Dec 2026, 229 commits after this
+copy, reorganised backend, TypeScript web-UI). Report:
+`docs/other_docs/upstream_status.md` (also in the docs nav).
+- Fixed there: BUG-01, 02, 03, 04, 05, 07, 09, 12, 15, 17, first half of 18.
+- Still there: BUG-08, 10, 13, 14; BUG-16 partly.
+- New problems found there (U-1 to U-5), the worst: a reminder repeating on
+  a single weekday gets the same, past time after it fires, so it would be
+  re-sent until the UTC day ends.
+- **Found by reading only.** Running the original's code was blocked by
+  this session's safety check, so nothing upstream is confirmed by running.
+
+**Next steps:**
+1. Confirm U-1 to U-5 by running V1.5.4 (needs the user's OK for running
+   the original's code).
+2. Then report them or send fixes to the original project (the user would
+   submit; fixes must be rewritten against V1.5.4).
+
+---
+
 ## Session 3 — 2026-12-16 — history cleanup, MIND paused
 
 **Asked:** erase the old personal notes from this file's git history, and

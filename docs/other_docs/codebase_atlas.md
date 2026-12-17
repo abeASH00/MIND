@@ -400,6 +400,9 @@ Found during the audit. Each had at least one reproducing test, marked
 `@known_bug`. **All 18 are fixed**, and those tests now guard against
 regressions (search for the bug ID in `tests/` to find them).
 
+Which of these still exist in the original project's latest release, and
+new problems found there, is tracked on [Upstream Status](upstream_status.md).
+
 ### BUG-01 — The scheduler stops for good after the soonest reminder is deleted or moved later
 
 *Severity: high. Status: fixed.* `backend/reminders.py`, `find_next_reminder` and
