@@ -70,3 +70,4 @@ icons/, fonts/
   - Finish: confetti + trophy + "Muscles you worked" map. Exercise page: photo + muscle map card. Library/picker: photo thumbs. Progress overview: muscle heat map + % rows.
   - sw.js VERSION kuat-v2, FILES include new js + all photos. Tested light/dark iPhone 13: zero errors.
   - Idea not done yet: make the Home "today" card use the same cover style.
+- 2026-12-17: user asked 'what to do next'. Advised: (1) try the updated preview, (2) deploy to Netlify (base/publish dir kuat) and run the README phone checklist, (3) optional extras: Home 'today' cover card, photos for thruster/suitcase-hold/single-leg-rdl.
