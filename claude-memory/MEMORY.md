@@ -97,8 +97,14 @@ Updated: 2026-12-10 MYT
   "RMx left from RMy", collapsible groups, "No budget set" card. Round category pictures (icons.js categoryIcon).
   Fixed: sw.js offline list was missing js/bluecoins.js (+ the 3 new pages); offline reload now tested.
   Both links above republished with 1.3.0. Checked privately with the real backup: no errors.
-- STILL WAITING ON THE USER: deploy via SETUP.md (step 4 now = pick the .fydb backup); then send real
-  notification texts that were read wrong; optional own repo; feedback on the new look.
+- 2026-12-17 (later): user asked "what more?". Offered: (A) put it on their phone for real (SETUP.md, I guide each
+  tap). Next features, ranked: 1 Pay Later & loans tracker (their data: heavy Pay Later spending + MARA loan),
+  2 "enough until payday?" forecast, 3 find subscriptions/repeating charges -> offer as Reminders, 4 pop-up bill
+  reminders on the phone (Web Push from the Worker; needs deploy), 5 monthly summary in plain words (Malay/English)
+  + ask questions about spending (AI), 6 savings goals. Not possible: Android home-screen widget for a web app
+  (long-press shortcuts already exist: Add expense, Inbox, Scan a receipt). "go" = build 1 -> 2 -> 3 in order.
+- STILL WAITING ON THE USER: their pick from the list above; deploy via SETUP.md (step 4 = pick the .fydb backup);
+  then real notification texts that were read wrong; optional own repo; feedback on the new look.
 
 ### Open questions
 1. (answered: replace)
