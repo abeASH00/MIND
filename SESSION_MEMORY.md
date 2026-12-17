@@ -21,16 +21,16 @@ copy, reorganised backend, TypeScript web-UI). Report:
 `docs/other_docs/upstream_status.md` (also in the docs nav).
 - Fixed there: BUG-01, 02, 03, 04, 05, 07, 09, 12, 15, 17, first half of 18.
 - Still there: BUG-08, 10, 13, 14; BUG-16 partly.
-- New problems found there (U-1 to U-5), the worst: a reminder repeating on
-  a single weekday gets the same, past time after it fires, so it would be
+- New problems found there (U-1 to U-6), the worst: a reminder repeating
+  on a single weekday gets the same, past time after it fires, and is
   re-sent until the UTC day ends.
-- **Found by reading only.** Running the original's code was blocked by
-  this session's safety check, so nothing upstream is confirmed by running.
+- **Confirmed by running V1.5.4** (after the user said "Go"): U-1 live
+  sent 5,435 notifications in 15 s; U-2 to U-6 and BUG-08, 10, 13, 14
+  reproduced too. Only BUG-16 is from reading. Scripts and instructions:
+  `tools/upstream_checks/` (they need a separate clone of the original).
 
 **Next steps:**
-1. Confirm U-1 to U-5 by running V1.5.4 (needs the user's OK for running
-   the original's code).
-2. Then report them or send fixes to the original project (the user would
+1. Report U-1 to the original project first, then the rest (the user would
    submit; fixes must be rewritten against V1.5.4).
 
 ---
