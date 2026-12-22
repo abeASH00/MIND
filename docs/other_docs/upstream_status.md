@@ -14,7 +14,9 @@ found in it. Line numbers refer to that release.
 	Everything below was first found by reading the code of V1.5.4, then
 	**confirmed by running V1.5.4**: its repeat calculation with a frozen
 	clock, and the real server (on a local port, with a local receiver in
-	place of a notification service). The scripts are in
+	place of a notification service). On 22 Dec 2026 it was checked again
+	through the original's own web-UI, and a small fix was tested for each
+	problem. The scripts, bug reports and fixes are in
 	[`tools/upstream_checks`](https://github.com/abeASH00/MIND/tree/ccr-a5821806-a7lub3/tools/upstream_checks).
 	The only exception is BUG-16, which is from reading the code.
 
@@ -35,7 +37,7 @@ found in it. Line numbers refer to that release.
 | BUG-11 | Frontend checks for error names that don't exist | Not applicable (web-UI rewritten) |
 | BUG-12 | Library search query isn't URL-encoded | **Fixed** |
 | BUG-13 | `NaN` / `Infinity` times crash | Still present |
-| BUG-14 | Deleting an account leaves its other sessions alive | Still present |
+| BUG-14 | Account logins | Still present, details not public yet |
 | BUG-15 | Service list crashes with newer Apprise versions | **Fixed** |
 | BUG-16 | Database import moves files without their WAL files | Partly fixed |
 | BUG-17 | Restarting crashes MIND | **Fixed** (new restart mechanism) |
@@ -76,30 +78,29 @@ serious.
 - **BUG-08:** `import_db` catches only `OperationalError`
   (`backend/internals/db_backup_import.py` line 228). A file that isn't a
   database raises its parent class, `sqlite3.DatabaseError`, which isn't
-  caught: the admin gets a 500 and the upload stays on disk. *Fix:* catch
-  `DatabaseError`.
-  *Confirmed:* uploading a text file named `backup.db` gave HTTP 500 with
-  `sqlite3.DatabaseError: file is not a database` (raised in `fetch_key`,
-  `db_backup_import.py` line 225), and `MIND_upload.db` was left in the
-  database folder.
+  caught. *Fix (tested):* catch `DatabaseError`.
+  *Confirmed:* uploading a text file named `notes.db` on the admin page gave
+  HTTP 500. The page shows no message, its Import button keeps loading, and
+  `MIND_upload.db` stays in the database folder. A database of another app is
+  handled well.
+  [Report](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/BUG-08_import_wrong_file.md).
 - **BUG-10:** `color_regex = compile(r'#[0-9a-f]{6}')` is still used with
   `.search()` (`frontend/input_validation.py` lines 38 and 351), so
-  `#abcdef;anything` passes. *Fix:* use `fullmatch`.
-  *Confirmed:* a reminder with color `#abcdef;background:url(x)` was
-  accepted (HTTP 201) and stored as is.
+  `#abcdef;anything` passes. *Fix (tested):* use `fullmatch`.
+  *Confirmed:* a reminder with color `#abcdef and more text` was accepted
+  (HTTP 201) and stored as is. The page then shows no background color. Only
+  the API is affected, because the web-UI sends good colors.
+  [Report](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/BUG-10_BUG-13_api_input.md) (together with BUG-13).
 - **BUG-13:** `TimeVariable.validate` is still
-  `isinstance(self.value, (float, int))`, so `NaN`/`Infinity` pass and
-  `round()` raises later. *Fix:* also require `math.isfinite`.
-  *Confirmed:* a reminder with `"time": NaN` gave HTTP 500
-  (`ValueError: cannot convert float NaN to integer` in
-  `backend/implementations/reminders.py` line 402).
-- **BUG-14:** deleting your own account removes only the API key of that
-  request, and `AuthManager.remove_user` (used when the admin deletes a user)
-  stops after the first matching key (`frontend/api.py` line 106: `break`).
-  Other sessions of the deleted user stay valid. *Fix:* remove every key of
-  that user.
-  *Confirmed:* after deleting an account from one session, a second session
-  of that account still got HTTP 200 from `/api/auth/status`.
+  `isinstance(self.value, (float, int))`, so `NaN` and `Infinity` pass and
+  `round()` raises later. *Fix (tested):* also require
+  `0 <= self.value < 10**11`.
+  *Confirmed:* `NaN`, `Infinity` and `1e20` gave HTTP 500. So did a time in
+  milliseconds for a repeating reminder. A one-off reminder with a time in
+  milliseconds is accepted, for the year 58943.
+- **BUG-14:** still present. It is about account security, so it goes to the
+  original's maintainers through GitHub's private form. There are no details
+  here until they have fixed it. This fork is not affected.
 - **BUG-16, partly:** before swapping files, the import now runs
   `PRAGMA wal_checkpoint(TRUNCATE)` (`db_backup_import.py` line 261), which
   flushes this connection's WAL. But it still renames the live database while
@@ -170,21 +171,36 @@ results in the random comparison, the original's own tests pass.
 
 *Severity: medium.* Same function. Because the calculation starts from
 **now**, not from the picked date, a weekday reminder set to start next month
-starts this week. *Fix:* start from `max(original_time, now)`.
-*Confirmed:* "every Monday 09:00, starting Monday 1 February", created on
-Monday 4 January at 08:00, was scheduled for 4 January 09:00.
+starts this week. The original's documentation says that the picked date
+decides when the reminder starts.
+*Confirmed:* in the web-UI on 22 December 2026, "every Monday 09:00" with
+Monday 25 January 2027 as its date was scheduled for 28 December 2026.
+
+*Fix (tested):* start at the picked date and go to the first selected weekday
+in the future ([patch](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-2_fix.patch)). This also solves U-1.
+[Report](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-2_start_date.md).
 
 ### U-3 — Weekdays are taken in UTC, not in the user's timezone
 
 *Severity: medium (for users far from UTC).* Same function. Both "which
-weekday is it" and the time of day are taken in UTC. For a user in UTC+8,
-"Monday 07:00" is Sunday 23:00 UTC, so a reminder for Mondays at 07:00 fires
-on Tuesdays at 07:00 local time. Any user whose local date differs from the
-UTC date at the reminder's time is affected. *Confirmed:* stored as Sunday
-23:00 UTC with weekdays `[0]`, the next time was Monday 23:00 UTC, which is
-Tuesday 07:00 at UTC+8. *Fix:* send the browser's
-timezone with each reminder and calculate weekdays in it, as this fork does
-(`backend/reminders.py`, `_find_next_time`).
+weekday is it" and the time of day are taken in UTC. Any user whose local date
+differs from the UTC date at the reminder's time is affected.
+
+*Confirmed* in the web-UI, with the server and the browser in the same
+timezone:
+
+- Tokyo, each Monday at 07:00: scheduled for Tuesday 07:00.
+- New York, each Friday at 20:00: scheduled for Thursday 20:00.
+- Cron schedules are in UTC too, since V1.5.3 (commit `d77d5cb`). `0 9 * * *`
+  comes at 18:00 in Tokyo and at 04:00 in New York. In V1.5.2 it was 09:00.
+- In New York, the page shows the wrong day name: "(each Thu)" for a reminder
+  on Fridays (`frontend/static/ts/reminders/actions.ts` line 57).
+
+*Fix (tested, together with U-4 and U-5):* calculate in the server's local
+time ([patch](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-3_U-4_U-5_fix.patch)). This fork goes further: the browser
+sends its timezone with each reminder (`backend/reminders.py`,
+`_find_next_time`).
+[Report](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-3_weekdays_and_cron_in_utc.md).
 
 ### U-4 — After a daylight saving change, repeats go back to the old hour
 
@@ -197,12 +213,17 @@ shifter corrects for that when it notices the change (at startup and daily
 at 03:05): it adds the difference to every reminder. But it only updates
 `time`, not `original_time` (`SET time = time + :offset`). The next repeat is
 calculated from `original_time` again, so after one occurrence the reminder
-is back at 10:00. *Fix:* calculate repeats in the reminder's timezone
-(as in this fork) instead of shifting.
-*Confirmed:* restarting the server with its clock one hour later (UTC+1 →
-UTC+2, as when daylight saving time starts) moved a daily reminder's `time`
-from 08:00 to 07:00 UTC but left `original_time` at 08:00 UTC, and the next
-time calculated after it fires is 08:00 UTC again: 10:00 instead of 09:00.
+is back at 10:00.
+
+*Confirmed* on a live server with its clock set to the changes of March and
+October 2027 (Amsterdam): the daily 09:00 reminder was sent at 09:00 and again
+at 10:00 on the day of the change in spring, and then stayed at 10:00. After
+the change in autumn it was sent at 08:00.
+
+*Fix (tested):* calculate repeats in local time and don't shift
+([patch](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-3_U-4_U-5_fix.patch)). The shifter is also meant for a computer
+that moves to another timezone. The patch doesn't cover that.
+[Report](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-4_U-5_daylight_saving.md) (together with U-5).
 
 ### U-5 — The shifter moves one-off reminders an hour
 
@@ -210,33 +231,52 @@ time calculated after it fires is 08:00 UTC again: 10:00 instead of 09:00.
 V1.5.3 one-off reminders are stored as real UTC timestamps, so they don't
 need shifting. A one-off reminder made in winter for 09:00 on a summer date
 is stored correctly as 07:00 UTC. When daylight saving time starts, the
-shifter moves it by −1 hour, and it fires at 08:00. *Fix:* don't shift
-one-off reminders, or drop the shifter as in U-4.
-*Confirmed:* in the same restart, a one-off reminder at 2027-07-01 07:00 UTC
-was moved to 06:00 UTC.
+shifter moves it by −1 hour, and it fires at 08:00.
+
+*Confirmed* in the same runs: the reminder for 1 July at 09:00 was sent at
+08:00. One for 1 December at 09:00, made in summer, moved to 10:00. The first
+date of a weekly reminder that starts after the change moves too.
+
+*Fix (tested):* the same patch as for U-4.
+
+!!! info "How often U-1 to U-5 give a wrong date"
+	The calculation was compared with a simple count for 22,400 random
+	reminders in 7 timezones (`date_oracle.py`). V1.5.4 was wrong for 6,184
+	of them: 53% of the weekday reminders, 86% of the cron schedules, 27% of
+	the daily, weekly and monthly ones, and almost none of the yearly ones.
+	Repeats of hours and minutes were always right. With the patches for U-2
+	to U-5 there were no wrong dates.
 
 ### U-6 — A custom database folder breaks uploads and automatic backups
 
-*Severity: low.* `frontend/input_validation.py` line 531 and
-`backend/internals/settings.py` line 57.
+*Severity: low.* `frontend/input_validation.py` line 531,
+`frontend/api.py` line 663, `backend/internals/db_backup_import.py` line 296
+and `backend/internals/settings.py` line 57.
 
-MIND can be started with its own database folder (`-d`). Uploaded databases
-are still saved to the `db` folder inside the program folder, and the
-automatic backups default to it too. If that folder doesn't exist, both
-fail: an upload gives HTTP 500 (`FileNotFoundError: …/db/MIND_upload.db`) and
-the backup timer thread crashes (`FileNotFoundError` in `list_files`). Seen
-in the logs while running V1.5.4 with `-d`. *Fix:* use the configured
-database folder for both.
+MIND can be started with its own database folder (`-d`). Uploads, downloads
+and the automatic backups still use the `db` folder inside the program folder.
+
+*Confirmed* on a live server with `-d`:
+
+- If the program folder has no `db` folder, there are no backups, and the list
+  of backups, the upload and the download give HTTP 500 (`FileNotFoundError`).
+- If it has one, everything works, but the backups are inside the program
+  folder. The original's steps for updating a manual installation delete that
+  folder.
+
+*Fix (tested):* use the folder of the active database everywhere
+([patch](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-6_fix.patch)).
+[Report](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-6_custom_database_folder.md).
 
 ## Next steps
 
-1. Post the U-1 report first: it floods users with notifications. It is
-   written and tested, and had not been reported by anyone on 22 Dec 2026.
-2. Then the rest, one issue per problem. U-3, U-4 and U-5 should mention the
-   original's closed issues about timezones: #89, #100 and #101. The last one
-   already suspected U-4 but hadn't confirmed it.
+1. All reports are written, and nobody had reported these problems on
+   22 Dec 2026. Post U-1 (it floods users with notifications) and the private
+   report for BUG-14 first. Then the others, one or two at a time.
+2. After posting, add the issue numbers to the table in
+   [`tools/upstream_checks`](https://github.com/abeASH00/MIND/tree/ccr-a5821806-a7lub3/tools/upstream_checks).
 3. The original asks for an approved contribution request before anyone starts
    on code (its `CONTRIBUTING.md`), so bug reports come before pull requests.
-   This fork's code and tests for BUG-08, 10, 13, 14, 16 and 18 can be ported,
-   but the original's code has moved, so the fixes need to be rewritten
-   against V1.5.4.
+   The patches in `reports/` are for V1.5.4, for when the maintainers want
+   them.
+4. BUG-16 has no report. It would first have to be confirmed by running.

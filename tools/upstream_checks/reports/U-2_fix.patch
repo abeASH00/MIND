@@ -1,0 +1,82 @@
+--- a/backend/base/helpers.py
++++ b/backend/base/helpers.py
+@@ -15,8 +15,7 @@
+ from shutil import copy2, move
+ from sys import base_exec_prefix, executable, platform, version_info
+ from threading import current_thread
+-from typing import (Any, Callable, Dict, Iterable,
+-                    List, Sequence, Tuple, Union, cast)
++from typing import Any, Callable, Dict, Iterable, List, Sequence, Tuple, Union
+ 
+ from apprise import Apprise, AppriseAsset, LogCapture
+ from cron_converter import Cron
+@@ -327,33 +326,6 @@
+ 
+ 
+ # region Time
+-def next_selected_day(
+-    allowed_weekdays: List[WEEKDAY_NUMBER],
+-    current_weekday: WEEKDAY_NUMBER
+-) -> WEEKDAY_NUMBER:
+-    """Find the next allowed day in the week.
+-
+-    ```
+-    >>> next_selected_day([0, 4, 6], 4)
+-    6
+-    >>> next_selected_day([0, 4, 6], 6)
+-    0
+-    ```
+-
+-    Args:
+-        allowed_weekdays (List[WEEKDAY_NUMBER]): The days of the week that are
+-            allowed. Monday is 0, Sunday is 6.
+-        current_weekday (WEEKDAY_NUMBER): The current weekday.
+-
+-    Returns:
+-        WEEKDAY_NUMBER: The next allowed weekday.
+-    """
+-    for d in allowed_weekdays:
+-        if current_weekday < d:
+-            return d
+-    return allowed_weekdays[0]
+-
+-
+ def find_next_time(
+     original_time: int,
+     repeat_quantity: Union[RepeatQuantity, None],
+@@ -427,29 +399,13 @@
+             multiplier += 1
+ 
+     elif weekdays is not None:
+-        if (
+-            current_time.weekday() in weekdays
+-            and current_time.time() < original_datetime.time()
++        # Start at the set date and go to the first selected weekday that is
++        # in the future.
++        while (
++            new_time.weekday() not in weekdays
++            or new_time <= current_time
+         ):
+-            # Next reminder is later today, so target weekday is current weekday
+-            weekday = current_time.weekday()
+-
+-        else:
+-            # Next reminder is not today or earlier today, so target weekday
+-            # is next selected one
+-            weekday = next_selected_day(
+-                weekdays,
+-                cast(WEEKDAY_NUMBER, current_time.weekday())
+-            )
+-
+-        new_time = current_time + relativedelta(
+-            # Move to upcoming weekday (possibly today)
+-            weekday=weekday,
+-            # Also move current time to set time
+-            hour=original_datetime.hour,
+-            minute=original_datetime.minute,
+-            second=original_datetime.second
+-        )
++            new_time += relativedelta(days=1)
+ 
+     result = int(new_time.timestamp())
+     LOGGER.debug(

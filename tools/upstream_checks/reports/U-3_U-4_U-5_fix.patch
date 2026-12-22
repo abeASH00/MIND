@@ -1,0 +1,77 @@
+--- a/backend/base/helpers.py
++++ b/backend/base/helpers.py
+@@ -20,6 +20,7 @@
+ from apprise import Apprise, AppriseAsset, LogCapture
+ from cron_converter import Cron
+ from dateutil.relativedelta import relativedelta
++from dateutil.tz import tzlocal
+ 
+ from backend.base.definitions import (WEEKDAY_NUMBER, Constants,
+                                       GeneralReminderData, JSONSerialisable,
+@@ -362,16 +363,22 @@
+         datetime.now(timezone.utc).replace(microsecond=0)
+         + relativedelta(seconds=1)
+     )
++    # Go through the dates in local time, so that week days and cron schedules
++    # are the user's and the set time stays the same when DST starts or ends.
++    # Hours and minutes are elapsed time, so DST doesn't matter for those.
++    local_timezone = tzlocal()
++    if repeat_quantity in (RepeatQuantity.HOURS, RepeatQuantity.MINUTES):
++        local_timezone = timezone.utc
+     original_datetime = datetime.fromtimestamp(
+-        original_time, tz=timezone.utc
+-    )
+-    new_time = datetime.fromtimestamp(
+-        original_time, tz=timezone.utc
+-    )
++        original_time, tz=local_timezone
++    )
++    new_time = original_datetime
+ 
+     if cron_schedule is not None:
+         cron_instance = Cron(cron_schedule)
+-        schedule = cron_instance.schedule()
++        schedule = cron_instance.schedule(
++            current_time.astimezone(local_timezone)
++        )
+         new_time = schedule.next()
+         while new_time <= current_time:
+             new_time = schedule.next()
+--- a/MIND.py
++++ b/MIND.py
+@@ -59,7 +59,6 @@
+     from backend.base.custom_exceptions import InvalidKeyValue
+     from backend.base.logging import LOGGER, setup_logging
+     from backend.features.reminder_handler import ReminderHandler
+-    from backend.features.tz_shifter import TimezoneChangeHandler
+     from backend.internals.db import set_db_location, setup_db
+     from backend.internals.db_backup_import import DatabaseBackupHandler
+     from backend.internals.server import Server, StartTypeHandlers
+@@ -102,8 +101,6 @@
+ 
+         ReminderHandler.set_reminder_timer()
+         DatabaseBackupHandler.set_backup_timer()
+-        TimezoneChangeHandler.detect_and_handle_timezone_change()
+-        TimezoneChangeHandler.set_detector_timer()
+ 
+     restart_type = None
+     try:
+@@ -116,7 +113,6 @@
+     finally:
+         ReminderHandler.stop_reminder_timer()
+         DatabaseBackupHandler.stop_backup_timer()
+-        TimezoneChangeHandler.stop_detector_timer()
+ 
+         if restart_type is not None:
+             LOGGER.info("Restarting MIND")
+--- a/frontend/static/ts/reminders/actions.ts
++++ b/frontend/static/ts/reminders/actions.ts
+@@ -54,7 +54,7 @@
+     .fill(0)
+     .map(
+         (_, idx) => new Date(Date.UTC(2017, 0, 2 + idx))
+-            .toLocaleDateString("en-US", {weekday: 'short'})
++            .toLocaleDateString("en-US", {weekday: 'short', timeZone: 'UTC'})
+     )
+ 
+ export function getSorting(reminderType: ReminderType): string {

@@ -11,6 +11,54 @@ Newest session on top.
 
 ---
 
+## Session 6 — 2026-12-22 — the other bug reports written
+
+**Asked:** write reports for the other problems in the original too.
+
+**Did:**
+- Reproduced every problem again on V1.5.4, through its web-UI where there is
+  one, and wrote down the exact steps. New facts are in
+  `docs/other_docs/upstream_status.md`, for example: cron schedules are in UTC
+  since V1.5.3, and a daily reminder is sent twice on the day that the clocks
+  go forward.
+- Made and tested a small fix for each. All fixes together fit on a clean
+  V1.5.4, and the original's own tests pass. For 22,400 random reminders,
+  V1.5.4 gave 6,184 wrong dates. With the fixes: none.
+- Wrote 6 more reports in `tools/upstream_checks/reports/` (U-4 + U-5, U-3,
+  U-2, BUG-08, U-6, BUG-10 + BUG-13), each with its fix as a patch. New
+  scripts: `live_reports.py`, `live.py`, `date_oracle.py`.
+- Updated the private page "MIND bug report" (in the user's Claude artifacts):
+  all reports, with steps, a Copy button per box and an "I posted this report"
+  button.
+- **BUG-14 is private.** It goes through GitHub's private form ("Report a
+  vulnerability"). Its text is only on that private page. Never put its
+  details in this repository, an issue or a commit message before the original
+  has fixed it. This fork is not affected.
+
+**Status:** all reports ready, **none posted yet**. The user posts them.
+Claude must not.
+
+**Next steps:**
+1. The user posts U-1 and the private one first, then the others, one or two
+   at a time.
+2. When one is posted: put its issue number in the table in
+   `tools/upstream_checks/README.md`. Help answer replies.
+3. No report for BUG-16: it was never confirmed by running.
+
+**Notes:**
+- The page has the same texts as the report files. When a report changes,
+  change both. The page's own source is not saved here: in a new chat, read
+  the page first and edit that version.
+- `U-2_fix.patch` also solves U-1. `U-3_U-4_U-5_fix.patch` goes on top of it.
+- Local time must be calculated with `dateutil.tz.tzlocal()` and compared as
+  real moments. A first version with plain local time could loop forever in
+  the hour that comes twice in autumn.
+- Seen but not reported: in V1.5.4, "Download current database" fails in the
+  same minute as an automatic backup, because both use the same file name.
+- GitHub's forms were not tested, because they need a login.
+
+---
+
 ## Session 5 — 2026-12-22 — bug report for the original project written
 
 **Asked:** continue: write the U-1 report (a reminder that repeats on one
@@ -40,8 +88,7 @@ GitHub account. Claude must not post it.
 1. When it's posted: put the issue number in
    `tools/upstream_checks/README.md` and `upstream_status.md`. Help answer
    replies.
-2. If the user wants: write the other reports the same way, most serious
-   first: BUG-14, U-3, U-4 + U-5, U-2, BUG-08, BUG-13, BUG-10, U-6.
+2. The other reports: done in session 6.
 3. The original wants an approved contribution request before code, so don't
    open pull requests there.
 

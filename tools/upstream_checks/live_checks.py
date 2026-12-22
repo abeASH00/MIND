@@ -1,4 +1,4 @@
-"""Run upstream MIND for real to confirm BUG-10/13/14 and U-4/U-5.
+"""Run upstream MIND for real to confirm BUG-10/13 and U-4/U-5.
 Usage: python -I live_checks.py <upstream repo> <work dir>"""
 import glob, json, os, signal, sqlite3, subprocess, sys, threading, time, urllib.request
 from datetime import datetime, timezone
@@ -75,12 +75,6 @@ try:
 
 	s, b = call('POST', '/reminders', key, raw=('{"title": "nan", "time": NaN, "notification_services": [%d]}' % sid).encode())
 	print(f'BUG-13 time NaN: HTTP {s} {b.get("error")!r}')
-
-	call('POST', '/user/add', body={'username': 'probe2', 'password': 'pw'})
-	k1 = call('POST', '/auth/login', body={'username': 'probe2', 'password': 'pw'})[1]['result']['api_key']
-	k2 = call('POST', '/auth/login', body={'username': 'probe2', 'password': 'pw'})[1]['result']['api_key']
-	print(f'BUG-14 delete account with session 1: HTTP {call("DELETE", "/user", k1)[0]};',
-		f'session 2 status afterwards: HTTP {call("GET", "/auth/status", k2)[0]}')
 
 	call('POST', '/reminders', key, {'title': 'U-5 one-off', 'time': utc(2027, 7, 1, 7, 0), 'notification_services': [sid]})
 	call('POST', '/reminders', key, {'title': 'U-4 daily', 'time': utc(2027, 1, 10, 8, 0), 'notification_services': [sid], 'repeat_quantity': 'days', 'repeat_interval': 1})

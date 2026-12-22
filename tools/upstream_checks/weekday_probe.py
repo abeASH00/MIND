@@ -34,11 +34,11 @@ with at(datetime(2027, 1, 4, 9, 0, 0, tzinfo=timezone.utc)):
 print('U-2  Every Monday 09:00 starting Mon 1 Feb 2027, created Mon 4 Jan 08:00:')
 with at(datetime(2027, 1, 4, 8, 0, 0, tzinfo=timezone.utc)):
 	print('     next =', show(h.find_next_time(ts(2027, 2, 1, 9, 0), None, None, [0], None)))
-print('U-3  "Monday 07:00" for a user in UTC+8 is stored as Sun 23:00 UTC; weekdays=[0]:')
+print('U-3  "Monday 07:00" for a user in Tokyo (UTC+9) is stored as Sun 22:00 UTC; weekdays=[0]:')
 with at(datetime(2027, 1, 3, 12, 0, 0, tzinfo=timezone.utc)):
-	nxt = h.find_next_time(ts(2027, 1, 3, 23, 0), None, None, [0], None)
-	local = datetime.fromtimestamp(nxt + 8 * 3600, timezone.utc).strftime('%a %H:%M')
-	print('     next =', show(nxt), '= local UTC+8:', local)
+	nxt = h.find_next_time(ts(2027, 1, 3, 22, 0), None, None, [0], None)
+	local = datetime.fromtimestamp(nxt + 9 * 3600, timezone.utc).strftime('%a %H:%M')
+	print('     next =', show(nxt), '= in Tokyo:', local)
 print('BUG-05 (fixed?) Monthly from Jan 31 09:00, now = Apr 1:')
 with at(datetime(2027, 4, 1, 0, 0, 0, tzinfo=timezone.utc)):
 	print('     next =', show(h.find_next_time(ts(2027, 1, 31, 9, 0), RepeatQuantity('months'), 1, None, None)))

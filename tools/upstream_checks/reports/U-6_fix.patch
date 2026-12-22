@@ -1,0 +1,113 @@
+--- a/backend/internals/settings.py
++++ b/backend/internals/settings.py
+@@ -4,7 +4,7 @@
+ from functools import lru_cache
+ from logging import DEBUG, INFO
+ from os import sep
+-from os.path import abspath, exists, isdir
++from os.path import abspath, dirname, exists, isdir
+ from typing import Any, Dict, Mapping
+ 
+ from apprise.manager_plugins import NotificationManager
+@@ -54,7 +54,9 @@
+ 
+     db_backup_interval: int = Interval.ONE_DAY.value
+     db_backup_amount: int = 3
+-    db_backup_folder: str = folder_path(*Constants.DB_FOLDER)
++    db_backup_folder: str = field(
++        default_factory=lambda: dirname(DBConnection.default_file)
++    )
+     db_backup_last_run: int = 0
+ 
+     apprise_plugin_paths: CommaList = field(
+--- a/backend/internals/db_backup_import.py
++++ b/backend/internals/db_backup_import.py
+@@ -13,7 +13,7 @@
+ from backend.base.custom_exceptions import (DatabaseFileNotFound,
+                                             InvalidDatabaseFile)
+ from backend.base.definitions import Constants, DatabaseBackupEntry, StartType
+-from backend.base.helpers import copy, folder_path, list_files, rename_file
++from backend.base.helpers import copy, list_files, rename_file
+ from backend.base.logging import LOGGER
+ from backend.internals.db import DBConnection
+ from backend.internals.db_migration import DatabaseMigrationHandler
+@@ -293,7 +293,7 @@
+     backup = get_backup(index)
+     dest = copy(
+         backup["filepath"],
+-        folder_path("db", "MIND_upload.db")
++        join(dirname(DBConnection.default_file), "MIND_upload.db")
+     )
+ 
+     import_db(dest, copy_hosting_settings)
+--- a/frontend/input_validation.py
++++ b/frontend/input_validation.py
+@@ -7,7 +7,7 @@
+ from __future__ import annotations
+ 
+ from logging import DEBUG, INFO
+-from os.path import splitext
++from os.path import dirname, join, splitext
+ from re import compile
+ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Tuple, Type, Union
+ 
+@@ -25,7 +25,8 @@
+                                       EndpointHandler, MindException,
+                                       RepeatQuantity, SortingMethod,
+                                       TimelessSortingMethod)
+-from backend.base.helpers import folder_path, init_apprise
++from backend.base.helpers import init_apprise
++from backend.internals.db import DBConnection
+ from backend.internals.settings import SettingsValues
+ 
+ if TYPE_CHECKING:
+@@ -528,7 +529,9 @@
+             self.value.filename
+             and splitext(self.value.filename)[1] == ".db"
+         ):
+-            path = folder_path("db", "MIND_upload.db")
++            path = join(
++                dirname(DBConnection.default_file), "MIND_upload.db"
++            )
+             self.value.save(path)
+             self.converted_value = path
+             return True
+--- a/frontend/api.py
++++ b/frontend/api.py
+@@ -3,7 +3,7 @@
+ from datetime import datetime
+ from io import BytesIO
+ from os import remove
+-from os.path import basename
++from os.path import basename, dirname
+ from time import time as epoch_time
+ from typing import TYPE_CHECKING, Any, Dict, Tuple, cast
+ 
+@@ -13,8 +13,8 @@
+                                             APIKeyInvalid, MFACodeRequired)
+ from backend.base.definitions import (MISSING, Constants, Interval,
+                                       SendResult, StartType, UserData)
+-from backend.base.helpers import (folder_path, generate_api_key,
+-                                  generate_mfa_code, hash_api_key, return_api,
++from backend.base.helpers import (generate_api_key, generate_mfa_code,
++                                  hash_api_key, return_api,
+                                   send_apprise_notification)
+ from backend.base.logging import LOGGER, get_log_file_contents
+ from backend.implementations.apprise_parser import get_apprise_services
+@@ -23,6 +23,7 @@
+ from backend.implementations.static_reminders import StaticReminders
+ from backend.implementations.templates import Templates
+ from backend.implementations.users import Users
++from backend.internals.db import DBConnection
+ from backend.internals.db_backup_import import (create_database_copy,
+                                                 get_backup, get_backups,
+                                                 import_db, import_db_backup)
+@@ -660,7 +661,7 @@
+ @admin_api.route('/database', DatabaseData)
+ def api_admin_database():
+     if request.method == "GET":
+-        filepath = create_database_copy(folder_path('db'))
++        filepath = create_database_copy(dirname(DBConnection.default_file))
+ 
+         @after_this_request
+         def remove_file(response):

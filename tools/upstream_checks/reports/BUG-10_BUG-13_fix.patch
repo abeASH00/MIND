@@ -1,0 +1,24 @@
+--- a/frontend/input_validation.py
++++ b/frontend/input_validation.py
+@@ -230,7 +230,11 @@
+     related_exceptions = [KeyNotFound, InvalidKeyValue, InvalidTime]
+ 
+     def validate(self) -> bool:
+-        return isinstance(self.value, (float, int))
++        # Up to the year 5138. Higher is not a time or is in milliseconds.
++        return (
++            isinstance(self.value, (float, int))
++            and 0 <= self.value < 10**11
++        )
+ 
+ 
+ class EditTimeVariable(NonRequiredInputVariable, TimeVariable):
+@@ -348,7 +352,7 @@
+     def validate(self) -> bool:
+         return self.value is None or (
+             isinstance(self.value, str)
+-            and color_regex.search(self.value) is not None
++            and color_regex.fullmatch(self.value) is not None
+         )
+ 
+ 

@@ -1,0 +1,20 @@
+--- a/backend/internals/db_backup_import.py
++++ b/backend/internals/db_backup_import.py
+@@ -6,7 +6,7 @@
+ from os import remove
+ from os.path import basename, dirname, exists, join
+ from re import compile
+-from sqlite3 import OperationalError
++from sqlite3 import DatabaseError, OperationalError
+ from time import time
+ from typing import TYPE_CHECKING, List, Union
+ 
+@@ -225,7 +225,7 @@
+             database_version = config_new.fetch_key("database_version")
+             if not isinstance(database_version, int):
+                 raise OperationalError
+-        except OperationalError:
++        except DatabaseError:
+             raise InvalidDatabaseFile(
+                 new_db_file,
+                 "Uploaded database is not a MIND database file"
