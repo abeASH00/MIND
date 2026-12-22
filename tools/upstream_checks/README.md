@@ -46,8 +46,8 @@ with Playwright and Chromium:
 python3 -I ui_weekday_loop.py upstream-mind venv-upstream/bin/python work5
 
 # The checks behind the other reports. The last word is one of: utc_weekday,
-# start_date, spring, autumn, bad_import, db_folder, input_checks (about half a
-# minute each) or night (6 minutes)
+# start_date, spring, autumn, bad_import, db_folder, input_checks, import_save
+# (about half a minute each), import_undo (2 minutes) or night (6 minutes)
 python3 -I live_reports.py upstream-mind venv-upstream/bin/python work6 8100 start_date
 ```
 
@@ -68,6 +68,7 @@ of its form, and the tested fixes as patches:
 | Report | Fix | State |
 | ------ | --- | ----- |
 | `U-1_repeating_weekday.md` | `U-1_fix.patch` | Written 2026-12-22, not posted yet |
+| `BUG-16_import_undo.md` | `BUG-16_fix.patch` | Written 2026-12-22, not posted yet |
 | `U-4_U-5_daylight_saving.md` | `U-3_U-4_U-5_fix.patch` | Written 2026-12-22, not posted yet |
 | `U-3_weekdays_and_cron_in_utc.md` | `U-3_U-4_U-5_fix.patch` | Written 2026-12-22, not posted yet |
 | `U-2_start_date.md` | `U-2_fix.patch` | Written 2026-12-22, not posted yet |
@@ -76,8 +77,7 @@ of its form, and the tested fixes as patches:
 | `BUG-10_BUG-13_api_input.md` | `BUG-10_BUG-13_fix.patch` | Written 2026-12-22, not posted yet |
 
 BUG-14 is not here. It goes to the original's maintainers through GitHub's
-private form, so don't add its details to this repository. BUG-16 has no
-report, because it was not confirmed by running.
+private form, so don't add its details to this repository.
 
 To test a fix, apply it to a second clone and run the same scripts on both:
 `git -C upstream-fixed apply "$PWD/reports/U-1_fix.patch"`.
@@ -85,5 +85,6 @@ To test a fix, apply it to a second clone and run the same scripts on both:
 - `U-2_fix.patch` also solves U-1. Use it in place of `U-1_fix.patch`, they
   don't fit together.
 - `U-3_U-4_U-5_fix.patch` goes on top of `U-2_fix.patch`.
+- `BUG-16_fix.patch` goes on top of `U-6_fix.patch`.
 - The others can be applied in any order. All of them together (without
   `U-1_fix.patch`) fit on a clean V1.5.4.

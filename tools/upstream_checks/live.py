@@ -1,5 +1,5 @@
 """Start the original MIND for a check: own copy of the program folder, own port, optional time zone and clock."""
-import json, os, shutil, signal, subprocess, threading, time, urllib.error, urllib.request
+import json, os, shutil, signal, sqlite3, subprocess, tempfile, threading, time, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -60,9 +60,10 @@ class Mind:
 		raise RuntimeError('MIND did not start:\n' + open(f'{self.home}-out.txt').read()[-1500:])
 
 	def __exit__(self, *exc):
-		os.killpg(self.proc.pid, signal.SIGTERM)
-		try: self.proc.wait(timeout=15)
-		except subprocess.TimeoutExpired: os.killpg(self.proc.pid, signal.SIGKILL)
+		if self.proc.poll() is None:
+			os.killpg(self.proc.pid, signal.SIGTERM)
+			try: self.proc.wait(timeout=15)
+			except subprocess.TimeoutExpired: os.killpg(self.proc.pid, signal.SIGKILL)
 		self.receiver.shutdown(); self.receiver.server_close(); self.out.close()
 
 	def now(self):
@@ -93,6 +94,50 @@ class Mind:
 	def log(self):
 		return ''.join(open(f'{self.home}-logs/{f}').read() for f in sorted(os.listdir(f'{self.home}-logs'), reverse=True)) + open(f'{self.home}-out.txt').read()
 
+	# --- databases
+	def _database(self, key, data=None):
+		mark = 'mind-test-file'
+		body = data and f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="backup.db"\r\n\r\n'.encode() + data + f'\r\n--{mark}--\r\n'.encode()
+		req = urllib.request.Request(f'http://127.0.0.1:{self.port}/api/admin/database?copy_hosting_settings=true&api_key={key}', data=body,
+			headers={'Content-Type': f'multipart/form-data; boundary={mark}'} if body else {})
+		with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=15) as r: return r.read()
+
+	def remove_backups(self):
+		"A download in the same minute as an automatic backup fails, because both have the same file name."
+		for f in os.listdir(f'{self.home}/db'):
+			if f.startswith('MIND_2'): os.remove(f'{self.home}/db/{f}')
+
+	def download(self, admin):
+		"The current database, like the download button."
+		self.remove_backups(); return self._database(admin)
+
+	def upload(self, admin, data):
+		"Import this database and keep the hosting settings."
+		self._database(admin, data)
+
+	def restarted(self, seconds=15):
+		"Wait until the server has stopped and answers again. False if it doesn't."
+		end, down = time.time() + seconds, False
+		while time.time() < end:
+			try:
+				self.call('GET', '/settings')
+				if down: return True
+			except OSError: down = True
+			time.sleep(0.05)
+		return False
+
+	def tables(self, data=None):
+		"What SQLite reads from MIND's database and its WAL file (or from this file content), on a copy: {table: rows}, or the error"
+		with tempfile.TemporaryDirectory() as tmp:
+			if data: open(f'{tmp}/x.db', 'wb').write(data)
+			else:
+				for end in ('', '-wal'):
+					if os.path.exists(f'{self.home}/db/MIND.db{end}'): shutil.copy(f'{self.home}/db/MIND.db{end}', f'{tmp}/x.db{end}')
+			c = sqlite3.connect(f'{tmp}/x.db')
+			try: return {t: c.execute(f'SELECT * FROM {t}').fetchall() for t in ('users', 'notification_services', 'reminders', 'reminder_services', 'templates', 'static_reminders')}
+			except sqlite3.DatabaseError as e: return str(e)
+			finally: c.close()
+
 	# --- in the browser
 	def page(self, browser, tz=None, **options):
 		page = browser.new_context(timezone_id=tz or self.tz, viewport={'width': 1100, 'height': 760}, **options).new_page()
@@ -114,13 +159,14 @@ def wait_path(page, path):
 		page.wait_for_timeout(100)
 	raise RuntimeError(f'still at {page.url}, expected {path}')
 
-def web_add(page, title, repetition, when=None, days=(), cron=None):
+def web_add(page, title, repetition, when=None, days=(), cron=None, interval=None):
 	"Fill in the 'Add a reminder' window and save. Returns the date that the page shows."
 	page.click('#add-reminder')
 	page.select_option('#repetition-selection', label=repetition)
 	if when: page.fill('#time-input', when.strftime('%Y-%m-%dT%H:%M'))
 	for day in days: page.locator('#weekday-container input').nth(day).check()
 	if cron: page.fill('#cron-schedule', cron)
+	if interval: page.fill('#repeat-interval', str(interval[0])); page.select_option('#repeat-quantity', label=interval[1])
 	if page.locator('#ns-container').get_attribute('open') is None: page.click('#ns-container summary')
 	page.select_option('#ns-selection', label='test receiver')
 	page.fill('#title-input', title)

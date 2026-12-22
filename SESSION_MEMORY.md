@@ -11,6 +11,43 @@ Newest session on top.
 
 ---
 
+## Session 7 — 2026-12-22 — BUG-16 confirmed, its report written
+
+**Asked:** continue. The open point was BUG-16, which was only known from
+reading the original's code.
+
+**Did:**
+- Confirmed it by running V1.5.4, also through its web-UI, and it is worse than
+  expected: when MIND undoes an import after a minute without a login, it can
+  destroy the original database. That takes one wrong password and one sent
+  reminder in that minute. The import itself has the same cause: something saved
+  in the second before the restart ends up in the wrong database.
+- Made and tested a small fix (SQLite's backup API in place of renaming files),
+  on Python 3.8, 3.11 and 3.14 and together with all other fixes.
+- Wrote `tools/upstream_checks/reports/BUG-16_import_undo.md` and
+  `BUG-16_fix.patch`, and added the checks `import_undo` and `import_save` to
+  `live_reports.py`. The private page has this report too (9 reports now).
+- This fork is not affected: same tests, no problems.
+
+**Status:** 9 reports ready, **none posted yet** (checked on GitHub the same
+day). The user posts them. Claude must not.
+
+**Next steps:**
+1. The user posts U-1, the private one (BUG-14) and BUG-16 first, then the
+   others, one or two at a time.
+2. When one is posted: put its issue number in the table in
+   `tools/upstream_checks/README.md`. Help answer replies.
+3. Nothing else is open for the original project.
+
+**Notes:**
+- `live.py` stops MIND with SIGTERM to all its processes. That is not a normal
+  stop: the newest data is then only in `MIND.db-wal`. The normal ways (Ctrl-C,
+  systemd, `docker stop`) were tested and are fine.
+- Also fine in V1.5.4: importing twice, importing a file that was copied from
+  the `db` folder, and "Keep Hosting Settings".
+
+---
+
 ## Session 6 — 2026-12-22 — the other bug reports written
 
 **Asked:** write reports for the other problems in the original too.
@@ -43,7 +80,7 @@ Claude must not.
    at a time.
 2. When one is posted: put its issue number in the table in
    `tools/upstream_checks/README.md`. Help answer replies.
-3. No report for BUG-16: it was never confirmed by running.
+3. BUG-16 (not confirmed at this point): done in session 7.
 
 **Notes:**
 - The page has the same texts as the report files. When a report changes,

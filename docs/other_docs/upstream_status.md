@@ -18,7 +18,6 @@ found in it. Line numbers refer to that release.
 	through the original's own web-UI, and a small fix was tested for each
 	problem. The scripts, bug reports and fixes are in
 	[`tools/upstream_checks`](https://github.com/abeASH00/MIND/tree/ccr-a5821806-a7lub3/tools/upstream_checks).
-	The only exception is BUG-16, which is from reading the code.
 
 ## Summary
 
@@ -39,12 +38,12 @@ found in it. Line numbers refer to that release.
 | BUG-13 | `NaN` / `Infinity` times crash | Still present |
 | BUG-14 | Account logins | Still present, details not public yet |
 | BUG-15 | Service list crashes with newer Apprise versions | **Fixed** |
-| BUG-16 | Database import moves files without their WAL files | Partly fixed |
+| BUG-16 | Importing a database can damage it, or the original one | Still present |
 | BUG-17 | Restarting crashes MIND | **Fixed** (new restart mechanism) |
 | BUG-18 | Wrong times across timezones and daylight saving time | Partly fixed (see U-3 to U-5) |
 
-Plus six new problems, **U-1 to U-6**, described below. U-1 is the most
-serious.
+Plus six new problems, **U-1 to U-6**, described below. U-1 and BUG-16 are the
+most serious.
 
 ## The fixed ones
 
@@ -101,14 +100,27 @@ serious.
 - **BUG-14:** still present. It is about account security, so it goes to the
   original's maintainers through GitHub's private form. There are no details
   here until they have fixed it. This fork is not affected.
-- **BUG-16, partly:** before swapping files, the import now runs
-  `PRAGMA wal_checkpoint(TRUNCATE)` (`db_backup_import.py` line 261), which
-  flushes this connection's WAL. But it still renames the live database while
-  other connections are open (lines 262–269), so requests served until the
-  restart can still write into the WAL that ends up next to the imported
-  file. A checkpoint also can't complete while other connections read.
-  *Fix:* copy with SQLite's backup API, as in this fork. (Not confirmed by
-  running: it needs requests racing a restart.)
+- **BUG-16:** still present, and more serious than it looked from reading the
+  code. *Severity: high.* An import renames the database files while other
+  connections are open, and so does the automatic undo after a minute without
+  a login (`backend/internals/db_backup_import.py` lines 261–269 and 188–193).
+  The web threads keep their connection open, and SQLite finds a WAL file by
+  its name. So changes of one database are written into the other one.
+  *Confirmed* on a live server:
+	- **The undo can destroy the original database.** That happens if somebody
+	  types a wrong password in that minute, and a reminder is sent after that.
+	  A backup of three days old was enough: MIND first sends all the reminders
+	  that were missed. The newest reminders were gone, or MIND didn't start
+	  anymore (`database disk image is malformed`). Same in V1.5.0 and V1.5.3.
+	- If somebody saves something in the second between the import and the
+	  restart, rows of the old database end up in the imported one (14 of 14
+	  imports). With four people who kept using MIND, it didn't start anymore
+	  (8 of 8).
+
+	*Fix (tested):* don't rename the files. Copy with SQLite's backup API, as in
+	this fork ([patch](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/BUG-16_fix.patch)). The same tests
+	give no problems then, and none in this fork.
+	[Report](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/BUG-16_import_undo.md).
 
 ## New problems found in V1.5.4
 
@@ -271,12 +283,12 @@ and the automatic backups still use the `db` folder inside the program folder.
 ## Next steps
 
 1. All reports are written, and nobody had reported these problems on
-   22 Dec 2026. Post U-1 (it floods users with notifications) and the private
-   report for BUG-14 first. Then the others, one or two at a time.
+   22 Dec 2026. Post U-1 (it floods users with notifications), the private
+   report for BUG-14 and BUG-16 (it can destroy data) first. Then the others,
+   one or two at a time.
 2. After posting, add the issue numbers to the table in
    [`tools/upstream_checks`](https://github.com/abeASH00/MIND/tree/ccr-a5821806-a7lub3/tools/upstream_checks).
 3. The original asks for an approved contribution request before anyone starts
    on code (its `CONTRIBUTING.md`), so bug reports come before pull requests.
    The patches in `reports/` are for V1.5.4, for when the maintainers want
    them.
-4. BUG-16 has no report. It would first have to be confirmed by running.

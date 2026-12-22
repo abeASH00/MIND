@@ -1,0 +1,75 @@
+--- a/backend/internals/db_backup_import.py
++++ b/backend/internals/db_backup_import.py
+@@ -13,9 +13,9 @@
+ from backend.base.custom_exceptions import (DatabaseFileNotFound,
+                                             InvalidDatabaseFile)
+ from backend.base.definitions import Constants, DatabaseBackupEntry, StartType
+-from backend.base.helpers import copy, list_files, rename_file
++from backend.base.helpers import copy, list_files
+ from backend.base.logging import LOGGER
+-from backend.internals.db import DBConnection
++from backend.internals.db import DBConnection, get_db
+ from backend.internals.db_migration import DatabaseMigrationHandler
+ from backend.internals.db_models import ConfigDB
+ from backend.internals.settings import Settings
+@@ -172,7 +172,6 @@
+     Raises:
+         InvalidDatabaseFile: The other database file does not exist.
+     """
+-    original_db_file = DBConnection.default_file
+     if not other_db_file:
+         other_db_file = join(
+             dirname(DBConnection.default_file),
+@@ -186,14 +185,13 @@
+         )
+ 
+     if swap:
+-        remove(original_db_file)
+-        rename_file(
+-            other_db_file,
+-            original_db_file
+-        )
+-
+-    else:
+-        remove(other_db_file)
++        # Other threads are still using the database, so its files can't be
++        # moved. Let SQLite replace the content instead.
++        other_connection = DBConnection(db_file=other_db_file)
++        other_connection.backup(get_db().connection)
++        other_connection.close()
++
++    remove(other_db_file)
+ 
+     return
+ 
+@@ -256,17 +254,20 @@
+             config_new.update(key, value)
+ 
+     cursor_new.connection.commit()
++
++    # Other threads are still using the database, so its files can't be moved.
++    # Keep a copy of it and let SQLite replace the content.
++    original_db_file = join(
++        dirname(DBConnection.default_file),
++        Constants.DB_ORIGINAL_NAME
++    )
++    if exists(original_db_file):
++        remove(original_db_file)
++    get_db().connection.create_backup(original_db_file)
++    cursor_new.connection.backup(get_db().connection)
++
+     cursor_new.connection.close()
+-
+-    DBConnection().merge_wal_files()
+-    rename_file(
+-        DBConnection.default_file,
+-        join(dirname(DBConnection.default_file), Constants.DB_ORIGINAL_NAME)
+-    )
+-    rename_file(
+-        new_db_file,
+-        DBConnection.default_file
+-    )
++    remove(new_db_file)
+ 
+     Server().restart(StartType.RESTART_DB_CHANGES)
+ 

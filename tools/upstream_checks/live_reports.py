@@ -1,7 +1,8 @@
 """The checks behind the bug reports for the original MIND, on the real app.
 
 Usage: python3 live_reports.py <MIND folder, web page built> <python with its requirements> <work dir> <port> <check>
-Checks: utc_weekday, start_date, spring, autumn, bad_import, db_folder, input_checks (about half a minute each) and night (6 minutes)"""
+Checks: utc_weekday, start_date, spring, autumn, bad_import, db_folder, input_checks, import_save (about half a minute each),
+import_undo (two minutes) and night (6 minutes)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from live import *
@@ -180,6 +181,86 @@ def db_folder():
 			out, errors = job.result(); print(' ', label)
 			for good, text in out: show(good, text)
 			for e in errors: print('  log:', e)
+
+def difference(before, after, new=None):
+	"""What is different between two results of Mind.tables(). Reminders with the title `new` may be added.
+	The one that is sent every minute isn't compared, because its time keeps changing."""
+	if isinstance(after, str): return after
+	added, out = {r[0] for r in after['reminders'] if new in r}, []
+	for table in before:
+		old, now = ([r for r in rows[table] if 'every minute' not in r] for rows in (before, after))
+		more = [r for r in now if r not in old and not (table in ('reminders', 'reminder_services') and r[0] in added)]
+		less = [r for r in old if r not in now]
+		if more or less: out.append(f'{table}: {len(more)} rows too many, {len(less)} missing')
+	return ', '.join(out)
+
+def import_undo():
+	"BUG-16: nobody logs in after an import, so MIND undoes it after a minute."
+	def many():
+		"The same with more reminders, through the API."
+		with mind('many', PORT + 2) as m:
+			key, sid = m.account('tester'); admin = m.login('admin', 'admin')
+			add = lambda title, **more: m.call('POST', '/reminders', key, {'title': title, 'time': int(time.time()) + 10 ** 7, 'notification_services': [sid], 'text': 'some text ' * 15, **more})
+			add('every minute', time=int(time.time()) // 60 * 60 + 60, repeat_quantity='minutes', repeat_interval=1)
+			for n in range(20): add(f'old {n}')
+			time.sleep(1); backup = m.download(admin)
+			other, sid = m.account('other'); key = other
+			for n in range(40): add(f'new {n}')
+			before = m.tables()
+			m.upload(admin, backup); m.restarted(); time.sleep(1)
+			m.call('POST', '/auth/login', body={'username': 'admin', 'password': 'wrong'})
+			back = m.restarted(75); after = m.tables()
+			return back, difference(before, after), [l for l in m.log().replace('\x1b[0m', '').splitlines() if l.startswith('sqlite3.')][-1:]
+	def run(b):
+		while not 1 <= time.time() % 60 <= 20: time.sleep(0.2)  # the reminder has to be sent after the wrong password
+		with ThreadPoolExecutor() as pool, mind() as m:
+			job = pool.submit(many)
+			m.account('tester'); user = m.page(b); m.web_login(user, 'tester')
+			web_add(user, 'every minute', 'At Interval', datetime.now(timezone.utc) + timedelta(minutes=1), interval=(1, 'Minute(s)'))
+			admin = m.page(b); m.web_login(admin, 'admin', 'admin')
+			m.remove_backups()
+			with admin.expect_download() as d: admin.click('#download-db')
+			d.value.save_as(f'{WORK}/downloaded.db')
+			web_add(user, 'new reminder', 'Run Once', datetime.now(timezone.utc) + timedelta(days=30))
+			before = m.tables()
+			admin.click('#open-upload-db'); admin.set_input_files('#database-file', f'{WORK}/downloaded.db'); admin.click('#submit-upload-db')
+			show(m.restarted(), 'the import: MIND restarts with the imported database'); time.sleep(1)
+			page = m.page(b); page.fill('#login-username', 'admin'); page.fill('#login-password', 'wrong'); page.click('#login-form button[type=submit]')
+			page.wait_for_selector('.error-input-container #login-password'); print(f'  one login with a wrong password, at {m.now():%H:%M:%S}'); m.received.clear()
+			back = m.restarted(75); print('  sent after that:', [f'{t} at {at:%H:%M:%S}' for at, t in m.received]); after = m.tables(); what = difference(before, after)
+			show(back, 'after the undo, MIND starts again'); show(not what, f'the original database is back: {what or "no difference"}')
+			if back:
+				page = m.page(b); m.web_login(page, 'tester'); page.wait_for_timeout(500)
+				titles = [e.inner_text() for e in page.locator('#reminder-tab .entry h2').all()]; page.screenshot(path=f'{WORK}/after_undo.png')
+				show('new reminder' in titles, f'reminders on the page: {titles}')
+			back, what, log = job.result(); print('  The same with 20 old and 40 new reminders:')
+			show(back, 'after the undo, MIND starts again'); show(not what, f'the original database is back: {what or "no difference"}')
+			for l in log: print('  log:', l)
+	browser_check(run)
+
+def import_save():
+	"BUG-16: others save a reminder in the second between an import and the restart."
+	def one(name, port, people, pause, label):
+		with mind(name, port) as m:
+			keys = [m.account(f'user{n}') for n in range(people)]; admin = m.login('admin', 'admin')
+			add = lambda n, title: m.call('POST', '/reminders', keys[n][0], {'title': title, 'time': int(time.time()) + 10 ** 7, 'notification_services': [keys[n][1]], 'text': 'some text ' * 15})[0]
+			for n in range(20): add(n % people, f'old {n}')
+			time.sleep(1); backup = m.download(admin); want = m.tables(backup)
+			for n in range(30): add(n % people, f'new {n}')
+			stop = threading.Event()
+			def use(n):
+				while True:
+					try: add(n, 'saved'); m.call('GET', '/reminders', keys[n][0])
+					except OSError: return
+					if not pause or stop.wait(pause): return
+			m.upload(admin, backup)
+			with ThreadPoolExecutor() as pool:
+				for n in range(people): pool.submit(use, n)
+				back = m.restarted(8); stop.set()
+			what = difference(want, m.tables(), new='saved')
+			return back and not what, f'{label}: MIND starts again: {back}. The imported database compared with the backup: {what or "the same"}'
+	with ThreadPoolExecutor() as pool:
+		for job in (pool.submit(one, 'one', PORT, 1, 0, 'one save'), pool.submit(one, 'busy', PORT + 2, 4, 0.05, 'four people who keep using MIND')): show(*job.result())
 
 def input_checks():
 	"BUG-10 and BUG-13: values that the API should refuse."
