@@ -11,6 +11,49 @@ Newest session on top.
 
 ---
 
+## Session 5 — 2026-12-22 — bug report for the original project written
+
+**Asked:** continue: write the U-1 report (a reminder that repeats on one
+weekday is sent again and again), ready for the user to post.
+
+**Did:**
+- Checked first that it's still worth sending: the original has no commits
+  after V1.5.4, and nobody has reported it (8 search words, all open issues,
+  pull requests).
+- Reproduced it by clicking through the original's own web-UI: 2,255
+  messages in 10 s. New facts: it can start right after saving, it stops at
+  midnight UTC, turning off "Enabled" stops it, it is in every release since
+  V1.5.0 (V1.4.1 is fine), and this fork is fine (0 wrong of 30,000 cases).
+- Tested a 4-line fix on a copy of V1.5.4: 1 message, right next date, no
+  wrong results in 60,000 random cases, the original's own tests pass.
+- Wrote the report: `tools/upstream_checks/reports/U-1_repeating_weekday.md`
+  (one block per box of the form) and `U-1_fix.patch`. New scripts:
+  `ui_weekday_loop.py`, `weekday_oracle.py`, `live_midnight.py`.
+- Made a private page with a Copy button per box, for posting from a phone:
+  "MIND bug report" in the user's Claude artifacts. It has the same text as
+  the report file, so change both together.
+
+**Status:** report ready, **not posted yet**. The user posts it from their own
+GitHub account. Claude must not post it.
+
+**Next steps:**
+1. When it's posted: put the issue number in
+   `tools/upstream_checks/README.md` and `upstream_status.md`. Help answer
+   replies.
+2. If the user wants: write the other reports the same way, most serious
+   first: BUG-14, U-3, U-4 + U-5, U-2, BUG-08, BUG-13, BUG-10, U-6.
+3. The original wants an approved contribution request before code, so don't
+   open pull requests there.
+
+**Notes:**
+- The bug form's boxes have no ids, so a link can fill in only the title.
+- `faketime` breaks `time.sleep` in Python 3.11+. `live_midnight.py` shifts
+  the server's clock with a `sitecustomize.py` instead.
+- The original's tests need the `mock` package (`requirements-dev.txt`), and
+  its web-UI must be built (`npm ci --ignore-scripts && npm run build`).
+
+---
+
 ## Session 4 — 2026-12-17 — the original project (upstream) checked
 
 **Asked:** continue the MIND work.

@@ -113,8 +113,10 @@ serious.
 
 ### U-1 — A reminder that repeats on one weekday is sent again and again
 
-*Severity: high, if confirmed.* `backend/base/helpers.py`, `find_next_time`,
-lines 429–452.
+*Severity: high.* `backend/base/helpers.py`, `find_next_time`, lines 429–452.
+In every release since V1.5.0; V1.4.1 handles it. **The bug report for the
+original project is ready to post:**
+[`U-1_repeating_weekday.md`](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-1_repeating_weekday.md).
 
 For weekday repeats, the next time is calculated from **now**:
 
@@ -138,12 +140,31 @@ reminder again, and so on until the day changes in UTC.
 Selecting two or more weekdays avoids it, because the next selected day is
 then a different day.
 
-*Confirmed:* on a live V1.5.4 server, a reminder repeating on one weekday,
-due a few seconds later, was sent **5,435 times in 15 seconds** to a local
-receiver, and its next time stayed at the time it had just fired. A second
-reminder, due at the same moment but repeating on two weekdays, was sent
-once and moved to its next weekday. *Fix:* if the result isn't after now, add 7 days (or
-keep moving to the next selected day until it is).
+It can also start right after saving: on a Tuesday at 15:00 UTC, a reminder
+for each Tuesday whose first date is next Tuesday at 09:00 gets today 09:00
+as its time (U-2), and starts sending at once.
+
+*Confirmed:*
+
+- On a live V1.5.4 server, a reminder repeating on one weekday was sent
+  **5,435 times in 15 seconds** to a local receiver, and its next time stayed
+  at the time it had just fired. A second reminder, due at the same moment but
+  repeating on two weekdays, was sent once and moved to its next weekday.
+- Created by clicking through the original's own web-UI in Chromium: 2,255
+  times in 10 seconds. Turning off "Enabled" stopped it. A weekly reminder
+  made with "At Interval" moved to next week, but was sent twice: the next
+  round starts before the previous one is committed to the database, so it
+  still sees the old time of other reminders due in the same minute.
+- With the server's clock set to just before midnight, the last message was
+  sent at 23:59:59 UTC, and the next time was then correct.
+- Compared with a day-by-day search for 60,000 random cases, the calculation
+  is wrong only if the one selected weekday is today and the time has passed
+  (936 of 936 cases), and never otherwise.
+
+*Fix:* if the result isn't after now, add a week
+([patch](https://github.com/abeASH00/MIND/blob/ccr-a5821806-a7lub3/tools/upstream_checks/reports/U-1_fix.patch)).
+Tested on a copy of V1.5.4: one message, next time a week later, no wrong
+results in the random comparison, the original's own tests pass.
 
 ### U-2 — Weekday repeats ignore the chosen start date
 
@@ -209,9 +230,13 @@ database folder for both.
 
 ## Next steps
 
-1. Report U-1 first: it floods users with notifications. The scenario and
-   `tools/upstream_checks/live_weekday_loop.py` reproduce it.
-2. Then the rest, as issues or pull requests to the original project. This
-   fork's code and tests for BUG-08, 10, 13, 14, 16 and 18 can be ported,
+1. Post the U-1 report first: it floods users with notifications. It is
+   written and tested, and had not been reported by anyone on 22 Dec 2026.
+2. Then the rest, one issue per problem. U-3, U-4 and U-5 should mention the
+   original's closed issues about timezones: #89, #100 and #101. The last one
+   already suspected U-4 but hadn't confirmed it.
+3. The original asks for an approved contribution request before anyone starts
+   on code (its `CONTRIBUTING.md`), so bug reports come before pull requests.
+   This fork's code and tests for BUG-08, 10, 13, 14, 16 and 18 can be ported,
    but the original's code has moved, so the fixes need to be rewritten
    against V1.5.4.

@@ -1,0 +1,13 @@
+--- a/backend/base/helpers.py
++++ b/backend/base/helpers.py
+@@ -449,6 +449,10 @@ def find_next_time(
+             minute=original_datetime.minute,
+             second=original_datetime.second
+         )
++        if new_time <= current_time:
++            # Today is the only selected weekday and the time has passed,
++            # so the next one is the same weekday next week
++            new_time += relativedelta(weeks=1)
+ 
+     result = int(new_time.timestamp())
+     LOGGER.debug(
