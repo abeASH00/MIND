@@ -72,3 +72,4 @@ icons/, fonts/
   - Idea not done yet: make the Home "today" card use the same cover style.
 - 2026-12-17: user asked 'what to do next'. Advised: (1) try the updated preview, (2) deploy to Netlify (base/publish dir kuat) and run the README phone checklist, (3) optional extras: Home 'today' cover card, photos for thruster/suitcase-hold/single-leg-rdl.
 - 2026-12-17: Home 'today' and 'in progress' cards now use the dark cover style (muscle map, exercises/sets/~min, Begin workout / Carry on, warm-up link). workout.js exports estMinutes + dayMuscles. sw.js VERSION kuat-v3.
+- 2026-12-22: added photos for thruster + single-leg-rdl (Free Exercise DB kettlebell versions; KETTLEBELL_PHOTOS + photoNote caption). suitcase-hold still a stick figure (only match was a strongman farmer's walk). sw.js VERSION kuat-v4. Remaining: user to test preview + deploy to Netlify.

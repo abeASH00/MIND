@@ -1,6 +1,6 @@
 // Kuat service worker: keeps a copy of every app file on the phone so the app opens
 // with no internet. It never contacts any other website.
-const VERSION = 'kuat-v3';
+const VERSION = 'kuat-v4';
 const FILES = [
   './', './index.html', './manifest.json', './css/app.css',
   './js/app.js', './js/ui.js', './js/data.js', './js/stats.js', './js/exercise-data.js', './js/exercises.js', './js/figures.js', './js/charts.js',
@@ -11,7 +11,7 @@ const FILES = [
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
   './icons/apple-touch-icon.png', './icons/favicon-32.png',
   // Exercise photos (two per exercise) so they show with no internet.
-  ...['arnold-press', 'bent-row', 'calf-raise', 'chair-dip', 'clean-press', 'close-press', 'concentration-curl', 'curl', 'db-swing', 'dead-bug', 'donkey-kick', 'floor-fly', 'floor-press', 'front-raise', 'glute-bridge', 'goblet-squat', 'hammer-curl', 'hip-thrust', 'incline-push-up', 'kickback', 'lateral-raise', 'one-arm-row', 'overhead-extension', 'overhead-press', 'plank', 'pullover', 'push-up', 'rdl', 'rear-delt-raise', 'renegade-row', 'reverse-fly', 'reverse-lunge', 'russian-twist', 'seated-press', 'side-plank', 'skull-crusher', 'split-squat', 'squeeze-press', 'step-up', 'sumo-squat', 'weighted-crunch', 'zottman-curl'].flatMap((id) => [`./img/exercises/${id}-0.webp`, `./img/exercises/${id}-1.webp`]),
+  ...['single-leg-rdl', 'thruster', 'arnold-press', 'bent-row', 'calf-raise', 'chair-dip', 'clean-press', 'close-press', 'concentration-curl', 'curl', 'db-swing', 'dead-bug', 'donkey-kick', 'floor-fly', 'floor-press', 'front-raise', 'glute-bridge', 'goblet-squat', 'hammer-curl', 'hip-thrust', 'incline-push-up', 'kickback', 'lateral-raise', 'one-arm-row', 'overhead-extension', 'overhead-press', 'plank', 'pullover', 'push-up', 'rdl', 'rear-delt-raise', 'renegade-row', 'reverse-fly', 'reverse-lunge', 'russian-twist', 'seated-press', 'side-plank', 'skull-crusher', 'split-squat', 'squeeze-press', 'step-up', 'sumo-squat', 'weighted-crunch', 'zottman-curl'].flatMap((id) => [`./img/exercises/${id}-0.webp`, `./img/exercises/${id}-1.webp`]),
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,6 +1,7 @@
 // Kuat — hand-drawn muscle map (front and back) and the exercise photo player.
 // Pure SVG/HTML strings: no images needed for the map, works offline.
-import { PHOTOS, MUSCLES } from './exercise-media.js';
+import { PHOTOS, MUSCLES, KETTLEBELL_PHOTOS } from './exercise-media.js';
+export const photoNote = (ex) => (ex && KETTLEBELL_PHOTOS.has(ex.id) ? 'The photo shows a kettlebell. Do exactly the same with a dumbbell.' : '');
 import { esc } from './ui.js';
 
 // Friendly names for the muscle groups.

@@ -3,7 +3,7 @@ import * as Data from './data.js';
 import { html, raw, esc, icon, openSheet, confirmSheet, toast, metaJoin, emptyState, fmtW, fmtDate, linkify, $, $$, revealSelectedPills } from './ui.js';
 import { EXERCISES, PARTS, GEAR } from './exercise-data.js';
 import { exerciseFigure } from './figures.js';
-import { bodyMap, musclesFor, hasPhoto, photoPlayer, photoThumb, MUSCLE_NAMES } from './muscles.js';
+import { bodyMap, musclesFor, hasPhoto, photoPlayer, photoThumb, photoNote, MUSCLE_NAMES } from './muscles.js';
 import { exerciseSeries } from './stats.js';
 import { lineChart } from './charts.js';
 
@@ -87,7 +87,7 @@ export async function renderExercise(ctx, id) {
     <button class="back-btn" data-act="back">${icon('back')} Exercises</button>
     <div class="page-head"><div><h1>${ex.name}</h1><div class="meta sub">${raw(metaJoin([partName(ex.part), gearLine(ex)]))}</div></div>
       <button class="icon-btn ${m.fav ? 'on' : ''}" data-act="fav" aria-label="${m.fav ? 'Remove from favourites' : 'Add to favourites'}" aria-pressed="${!!m.fav}">${icon('star', m.fav ? ' fill="currentColor"' : '')}</button></div>
-    ${hasPhoto(ex) ? html`${raw(photoPlayer(ex))}<p class="meta center" style="margin-top:6px">The photo moves between the start and end of the exercise.</p>`
+    ${hasPhoto(ex) ? html`${raw(photoPlayer(ex))}<p class="meta center" style="margin-top:6px">The photo moves between the start and end of the exercise.${photoNote(ex) ? ` ${photoNote(ex)}` : ''}</p>`
       : html`<div class="figure">${raw(exerciseFigure(ex))}</div>${ex.fig && ex.fig[0] !== ex.fig[1] ? html`<p class="meta center" style="margin-top:6px">Faint figure = start · solid = end</p>` : ''}`}
     ${(() => { const mu = musclesFor(ex); return mu.p.length ? html`<div class="card"><div class="kicker">Muscles it works</div>${raw(bodyMap(mu))}
       <div class="map-legend"><span><i style="background:var(--m2)"></i>${mu.p.map((x) => MUSCLE_NAMES[x] || x).join(', ')}</span>${mu.s.length ? html`<span><i style="background:var(--m1)"></i>${mu.s.map((x) => MUSCLE_NAMES[x] || x).join(', ')}</span>` : ''}</div></div>` : ''; })()}
