@@ -550,3 +550,30 @@ hr.div { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .musc-rows .bar span { display: block; height: 100%; background: var(--hot); border-radius: 6px; }
 .musc-rows .pc { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .cover-link { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; color: rgba(255, 255, 255, .85); font-size: 14px; font-weight: 500; text-decoration: none; min-height: 36px; }
+/* Fit the whole set (photo, rings and Done button) on one phone screen */
+.fx-media .photo-play { aspect-ratio: auto; height: min(23vh, 240px); }
+.fx-media .figure { max-height: 23vh; }
+.fx-media .side { top: 8px; right: 8px; gap: 6px; }
+.fx-media .side a, .fx-media .side button { width: 36px; height: 36px; border-radius: 12px; }
+.fx-name { margin-top: 8px; grid-template-columns: minmax(0, 1fr) 76px; }
+.fx-segs { margin-bottom: 8px; }
+.fx-top { margin: 0 0 6px; }
+.fx-name h2 { font-size: 24px; }
+.rings { margin: 14px 0 4px; }
+.ring { width: 70px; height: 70px; }
+.ring .v { font-size: 19px; }
+.setpad { margin-top: 10px; padding: 12px; }
+.bigstep button { height: 46px; }
+.bigstep input { font-size: 26px; }
+.btn.doneset { margin-top: 10px; min-height: 52px; }
+.celebrate > :not(.confetti) { position: relative; z-index: 1; }
+.celebrate h1, .celebrate .line { text-shadow: 0 1px 8px rgba(0, 0, 0, .25); }
+@media (max-height: 620px) {
+  .fx-media .photo-play, .fx-media .figure { height: 17vh; max-height: 17vh; }
+  .fx-name { grid-template-columns: minmax(0, 1fr) 54px; }
+  .fx-name h2 { font-size: 21px; }
+  .fx-media .side { flex-direction: row; }
+  .setpad .hd { margin-bottom: 6px; }
+  .bigstep + .bigstep { margin-top: 6px; }
+  .bigstep button { height: 42px; }
+}

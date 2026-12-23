@@ -204,11 +204,6 @@ function drawFocus(ctx) {
       ${ex.type === 'w' && we.sug && we.sug.kg != null ? html`<button type="button" class="fx-rec" data-act="why" data-uid="${we.uid}">Recommended: <b>${fmtW(we.sug.kg)}${ex.dbs === 2 ? ' each' : ''}</b>${icon('info', ' width="18" height="18"')}</button>`
         : html`<button type="button" class="fx-rec" data-act="why" data-uid="${we.uid}">${ex.type === 'time' ? 'Hold it steady' : 'Bodyweight'}${icon('info', ' width="18" height="18"')}</button>`}</div>
       <div>${raw(bodyMap(musclesFor(ex)))}</div></div>
-    <div class="rings">
-      ${ring(1, repsTarget, ex.type === 'time' ? 'Seconds' : 'Reps to aim for', 'var(--teal)')}
-      ${restRing(ex)}
-      ${ring(doneN / we.sets.length, `${doneN}/${we.sets.length}`, 'Sets done', 'var(--hot)')}
-    </div>
     ${st ? html`<div class="setpad" data-row="${we.uid}:${si}">
       <div class="hd"><b>Set ${si + 1} of ${we.sets.length}${st.done ? ' · done' : ''}</b><span class="meta">${we.last ? `Last: ${we.last.sets.map((x) => ex.type === 'w' ? `${toDisplay(x.w)}×${x.r}` : `${x.r}`).slice(0, 3).join(', ')}` : 'First time'}</span></div>
       ${ex.type === 'w' ? html`<div class="bigstep"><button type="button" data-step="w" data-d="-1" aria-label="Lighter">−</button><label><input data-f="w" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" aria-label="Weight in ${unit()}" placeholder="0" value="${st.w === null ? '' : toDisplay(st.w)}"><span class="u">${unit()}${ex.dbs === 2 ? ' each dumbbell' : ''}</span></label><button type="button" data-step="w" data-d="1" aria-label="Heavier">+</button></div>` : ''}
@@ -220,6 +215,11 @@ function drawFocus(ctx) {
       ${we.feel === 'hard' ? html`<p class="meta" style="margin:8px 0 0">Noted. Next time stays at this weight. If anything hurt (not just burned), skip it and rest.</p>` : ''}</div>
       ${A.cur < n - 1 ? html`<button class="btn go" data-act="goto" data-i="${A.cur + 1}" style="margin-top:12px">Next: ${(getExercise(A.exercises[A.cur + 1].exId) || {}).name || 'exercise'} ${icon('chev')}</button>`
         : html`<button class="btn go" data-act="finish" style="margin-top:12px">${icon('trophy')} Finish workout</button>`}</div>`}
+    <div class="rings">
+      ${ring(1, repsTarget, ex.type === 'time' ? 'Seconds' : 'Reps to aim for', 'var(--teal)')}
+      ${restRing(ex)}
+      ${ring(doneN / we.sets.length, `${doneN}/${we.sets.length}`, 'Sets done', 'var(--hot)')}
+    </div>
     <div class="setchips">${we.sets.map((x, i) => html`<button type="button" class="${x.done ? 'done' : ''} ${i === si ? 'cur' : ''}" data-act="pick-set" data-i="${i}">${i + 1}: ${x.done ? (ex.type === 'w' ? `${toDisplay(x.w)}×${x.r}` : `${x.r}`) : '–'}</button>`)}
       <button type="button" data-act="add-set" data-uid="${we.uid}" aria-label="Add a set">${icon('plus', ' width="16" height="16"')}</button>
       ${we.sets.length > 1 ? html`<button type="button" data-act="rm-set" data-uid="${we.uid}" aria-label="Remove a set">${icon('minus', ' width="16" height="16"')}</button>` : ''}</div>
